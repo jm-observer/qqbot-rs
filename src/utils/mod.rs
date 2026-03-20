@@ -33,7 +33,7 @@ pub use error::{
     AnyhowResult, OpenClawError, Result,
 };
 pub use logger::{
-    create_logger_prefix, debug_with_prefix, error_with_prefix, info_with_prefix, init_logger,
+    debug_with_prefix, error_with_prefix, info_with_prefix, init_logger, log_with_prefix,
     set_log_level, warn_with_prefix,
 };
 pub use ref_index::{

@@ -192,10 +192,7 @@ fn rand_f64() -> f64 {
 ///     Ok(result)
 /// }
 /// ```
-pub async fn retry_with_backoff<O, F, Fut>(
-    config: RetryConfig,
-    mut operation: F,
-) -> Result<O>
+pub async fn retry_with_backoff<O, F, Fut>(config: RetryConfig, mut operation: F) -> Result<O>
 where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = Result<O>>,
@@ -211,7 +208,7 @@ where
                 attempt += 1;
 
                 if attempt > config.max_retries {
-                    tracing::error!(
+                    log::error!(
                         "All {} retries failed: {:?}",
                         config.max_retries,
                         last_error
@@ -220,7 +217,7 @@ where
                 }
 
                 let delay = config.calculate_delay(attempt - 1);
-                tracing::warn!(
+                log::warn!(
                     "Retry attempt {}/{} in {:?}: {:?}",
                     attempt,
                     config.max_retries,
@@ -252,7 +249,7 @@ where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = Result<O>>,
 {
-    use tokio::time::{timeout, Duration};
+    use tokio::time::Duration;
 
     let mut attempt = 0;
     let mut last_error: Option<OpenClawError> = None;
@@ -267,32 +264,30 @@ where
             )));
         }
 
-        match tokio::select! {
-            result = operation() => {
-                match result {
-                    Ok(result) => return Ok(result),
-                    Err(e) => {
-                        last_error = Some(e);
-                        attempt += 1;
+        match tokio::time::timeout(Duration::from_millis(timeout_ms), operation()).await {
+            Ok(result) => match result {
+                Ok(result) => return Ok(result),
+                Err(e) => {
+                    last_error = Some(e);
+                    attempt += 1;
 
-                        if attempt > config.max_retries {
-                            return Err(last_error.unwrap());
-                        }
-
-                        let delay = config.calculate_delay(attempt - 1);
-                        tracing::warn!(
-                            "Retry attempt {}/{} in {:?}: {:?}",
-                            attempt,
-                            config.max_retries,
-                            delay,
-                            last_error
-                        );
-
-                        sleep(delay).await;
+                    if attempt > config.max_retries {
+                        return Err(last_error.unwrap());
                     }
+
+                    let delay = config.calculate_delay(attempt - 1);
+                    log::warn!(
+                        "Retry attempt {}/{} in {:?}: {:?}",
+                        attempt,
+                        config.max_retries,
+                        delay,
+                        last_error
+                    );
+
+                    sleep(delay).await;
                 }
-            }
-            _ = tokio::time::sleep(Duration::from_millis(timeout_ms)) => {
+            },
+            Err(_) => {
                 return Err(OpenClawError::Timeout(format!(
                     "Operation timed out after {}ms (retries: {})",
                     timeout_ms, attempt
@@ -339,11 +334,7 @@ pub fn calculate_exponential_delay(initial_delay_ms: u64, multiplier: f64, attem
 ///
 /// # 返回值
 /// 操作成功时的结果，或所有重试失败后的错误
-pub async fn retry_fixed<O, F, Fut>(
-    max_retries: u32,
-    delay_ms: u64,
-    mut operation: F,
-) -> Result<O>
+pub async fn retry_fixed<O, F, Fut>(max_retries: u32, delay_ms: u64, mut operation: F) -> Result<O>
 where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = Result<O>>,
@@ -362,7 +353,7 @@ where
                     return Err(last_error.unwrap());
                 }
 
-                tracing::warn!(
+                log::warn!(
                     "Retry attempt {}/{} in {}ms",
                     attempt,
                     max_retries,
@@ -437,7 +428,7 @@ where
                 }
 
                 let delay = config.calculate_delay(attempt - 1);
-                tracing::warn!(
+                log::warn!(
                     "Retry attempt {}/{} in {:?}: {:?}",
                     attempt,
                     config.max_retries,
@@ -526,16 +517,20 @@ mod tests {
     #[tokio::test]
     async fn test_retry_success_first_try() {
         let config = RetryConfig::default();
-        let mut call_count = 0;
+        let call_count = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let cc = call_count.clone();
 
-        let result = retry_with_backoff(config, || async {
-            call_count += 1;
-            Ok("success".to_string())
+        let result = retry_with_backoff(config, || {
+            let cc = cc.clone();
+            async move {
+                cc.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok("success".to_string())
+            }
         })
         .await;
 
         assert!(result.is_ok());
-        assert_eq!(call_count, 1);
+        assert_eq!(call_count.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     #[tokio::test]
@@ -549,20 +544,24 @@ mod tests {
             exponential_backoff: false,
         };
 
-        let mut call_count = 0;
+        let call_count = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let cc = call_count.clone();
 
-        let result = retry_with_backoff(config, || async {
-            call_count += 1;
-            if call_count < 3 {
-                Err(OpenClawError::Other("temporary error".to_string()))
-            } else {
-                Ok("success".to_string())
+        let result = retry_with_backoff(config, || {
+            let cc = cc.clone();
+            async move {
+                let count = cc.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                if count < 3 {
+                    Err(OpenClawError::Other("temporary error".to_string()))
+                } else {
+                    Ok("success".to_string())
+                }
             }
         })
         .await;
 
         assert!(result.is_ok());
-        assert_eq!(call_count, 3);
+        assert_eq!(call_count.load(std::sync::atomic::Ordering::SeqCst), 3);
     }
 
     #[tokio::test]
@@ -576,16 +575,20 @@ mod tests {
             exponential_backoff: false,
         };
 
-        let mut call_count = 0;
+        let call_count = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let cc = call_count.clone();
 
-        let result = retry_with_backoff(config, || async {
-            call_count += 1;
-            Err(OpenClawError::Other("always fails".to_string()))
+        let result: Result<String> = retry_with_backoff(config, || {
+            let cc = cc.clone();
+            async move {
+                cc.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Err(OpenClawError::Other("always fails".to_string()))
+            }
         })
         .await;
 
         assert!(result.is_err());
-        assert_eq!(call_count, 3); // 初始尝试 + 2 次重试
+        assert_eq!(call_count.load(std::sync::atomic::Ordering::SeqCst), 3); // 初始尝试 + 2 次重试
     }
 
     #[tokio::test]
@@ -599,14 +602,18 @@ mod tests {
             exponential_backoff: false,
         };
 
-        let mut call_count = 0;
+        let call_count = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let cc = call_count.clone();
 
-        let (result, stats) = retry_with_stats(config, || async {
-            call_count += 1;
-            if call_count < 2 {
-                Err(OpenClawError::Other("temporary error".to_string()))
-            } else {
-                Ok("success".to_string())
+        let (result, stats) = retry_with_stats(config, || {
+            let cc = cc.clone();
+            async move {
+                let count = cc.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                if count < 2 {
+                    Err(OpenClawError::Other("temporary error".to_string()))
+                } else {
+                    Ok("success".to_string())
+                }
             }
         })
         .await;
@@ -620,19 +627,23 @@ mod tests {
 
     #[tokio::test]
     async fn test_retry_fixed() {
-        let mut call_count = 0;
+        let call_count = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let cc = call_count.clone();
 
-        let result = retry_fixed(2, 100, || async {
-            call_count += 1;
-            if call_count < 2 {
-                Err(OpenClawError::Other("temporary error".to_string()))
-            } else {
-                Ok("success".to_string())
+        let result = retry_fixed(2, 100, || {
+            let cc = cc.clone();
+            async move {
+                let count = cc.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                if count < 2 {
+                    Err(OpenClawError::Other("temporary error".to_string()))
+                } else {
+                    Ok("success".to_string())
+                }
             }
         })
         .await;
 
         assert!(result.is_ok());
-        assert_eq!(call_count, 2);
+        assert_eq!(call_count.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 }

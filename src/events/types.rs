@@ -22,6 +22,7 @@
 //! ```
 
 use crate::utils::error::OpenClawError;
+use crate::utils::RefIndices;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -535,28 +536,24 @@ impl MessageScene {
 // 引用索引
 // ============================================================================
 
-/// 引用索引
-///
-/// 包含消息的引用关系信息。
-#[derive(Debug, Clone)]
-pub struct RefIndices {
-    /// 被引用的消息索引
-    pub ref_msg_idx: Option<String>,
-
-    /// 当前消息的索引（供将来被引用）
-    pub msg_idx: Option<String>,
-}
-
-impl Default for RefIndices {
-    fn default() -> Self {
-        Self {
-            ref_msg_idx: None,
-            msg_idx: None,
-        }
-    }
-}
+// 引用索引类型定义已移至 utils/ref_index.rs
+// 这里仅保留使用说明：
+// use crate::utils::ref_index::RefIndices;
 
 // ============================================================================
+// Markdown 消息类型
+#[derive(Debug, Clone, Serialize)]
+pub struct MarkdownPayload {
+    pub template_id: u32,
+    pub params: Vec<MarkdownParam>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MarkdownParam {
+    pub key: String,
+    pub values: Vec<String>,
+}
+
 // 模块常量
 // ============================================================================
 

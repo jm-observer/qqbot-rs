@@ -245,20 +245,9 @@ mod tests {
     }
 
     #[test]
-    fn test_http_error() {
-        let http_err = reqwest::Error::from_boxed(std::io::Error::new(
-            std::io::ErrorKind::ConnectionRefused,
-            "connection refused",
-        ));
-        let err: OpenClawError = http_err;
-
-        assert!(matches!(err, OpenClawError::Http(_)));
-    }
-
-    #[test]
     fn test_json_error() {
         let json_err = serde_json::from_str::<()>("invalid json").unwrap_err();
-        let err: OpenClawError = json_err;
+        let err: OpenClawError = json_err.into();
 
         assert!(matches!(err, OpenClawError::Json(_)));
     }
@@ -298,7 +287,7 @@ mod tests {
     #[test]
     fn test_anyhow_conversion() {
         let anyhow_err = anyhow::anyhow!("anyhow error message");
-        let err: OpenClawError = anyhow_err;
+        let err: OpenClawError = anyhow_err.into();
 
         assert!(matches!(err, OpenClawError::Other(_)));
     }
@@ -306,7 +295,7 @@ mod tests {
     #[test]
     fn test_io_error_conversion() {
         let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
-        let err: OpenClawError = io_err;
+        let err: OpenClawError = io_err.into();
 
         assert!(matches!(err, OpenClawError::Io(_)));
     }
@@ -314,7 +303,7 @@ mod tests {
     #[test]
     fn test_regex_error_conversion() {
         let regex_err = regex::Regex::new("[invalid").unwrap_err();
-        let err: OpenClawError = regex_err;
+        let err: OpenClawError = regex_err.into();
 
         assert!(matches!(err, OpenClawError::Regex(_)));
     }

@@ -35,6 +35,8 @@
 
 use crate::utils::error::{OpenClawError, Result};
 use chrono::{DateTime, Utc};
+use log::{debug, info, warn};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{Mutex, RwLock};
@@ -130,7 +132,7 @@ pub async fn get_access_token(app_id: &str, client_secret: &str) -> Result<Strin
             < entry.expires_at
                 - chrono::Duration::from_std(threshold).unwrap_or(chrono::Duration::seconds(300))
         {
-            tracing::debug!("[qqbot-api:{}] Using cached token", app_id);
+            debug!("[qqbot-api:{}] Using cached token", app_id);
             return Ok(entry.token.clone());
         }
     }
@@ -139,8 +141,8 @@ pub async fn get_access_token(app_id: &str, client_secret: &str) -> Result<Strin
     // Singleflight: 检查是否有进行中的请求
     {
         let mut promises = TOKEN_FETCH_PROMISES.lock().await;
-        if let Some(existing) = promises.get(app_id) {
-            tracing::debug!("[qqbot-api:{}] Token fetch in progress, waiting...", app_id);
+        if let Some(_existing) = promises.get(app_id) {
+            debug!("[qqbot-api:{}] Token fetch in progress, waiting...", app_id);
             drop(promises);
             // 等待现有请求完成
             tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
@@ -165,7 +167,7 @@ pub async fn get_access_token(app_id: &str, client_secret: &str) -> Result<Strin
 
 /// 实际执行 Token 获取
 async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
-    tracing::info!("[qqbot-api:{}] >>> POST {}", app_id, TOKEN_URL);
+    info!("[qqbot-api:{}] >>> POST {}", app_id, TOKEN_URL);
 
     let request_body = serde_json::json!({
         "appId": app_id,
@@ -192,7 +194,7 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
 
-    tracing::debug!(
+    debug!(
         "[qqbot-api:{}] <<< Status: {}{}",
         app_id,
         response.status(),
@@ -203,12 +205,12 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
         }
     );
 
-    let response_data: TokenResponse = response.json().await.map_err(|e| OpenClawError::Json(e))?;
+    let response_data: TokenResponse = response.json().await.map_err(|e| OpenClawError::Http(e))?;
 
     if response_data.access_token.is_empty() {
         return Err(OpenClawError::Authentication(format!(
             "Failed to get access_token: {}",
-            serde_json::to_string(&response_data).unwrap_or_default()
+            response_data.access_token
         )));
     }
 
@@ -221,23 +223,22 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
     };
 
     TOKEN_CACHE.write().await.insert(app_id.to_string(), entry);
-    tracing::debug!(
+    debug!(
         "[qqbot-api:{}] Token cached, expires at: {}",
-        app_id,
-        expires_at
+        app_id, expires_at
     );
 
     Ok(response_data.access_token)
 }
 
 /// Token 响应结构
-#[derive(Debug, Clone, Deserialize)]
-struct TokenResponse {
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TokenResponse {
     #[serde(rename = "access_token")]
-    access_token: String,
+    pub access_token: String,
 
     #[serde(rename = "expires_in")]
-    expires_in: i64,
+    pub expires_in: i64,
 }
 
 /// 获取用户代理字符串
@@ -251,7 +252,8 @@ fn get_user_agent() -> String {
 
 /// 获取 Rust 版本（简化版）
 fn rustc_version() -> String {
-    std::env::consts::VERSION
+    // Use a simple fallback since RUSTC_VERSION is not a standard env var
+    "rustc".to_string()
 }
 
 /// 清除 Token 缓存
@@ -272,10 +274,10 @@ fn rustc_version() -> String {
 pub fn clear_token_cache(app_id: Option<&str>) {
     if let Some(id) = app_id {
         TOKEN_CACHE.blocking_write().remove(id);
-        tracing::info!("[qqbot-api:{}] Token cache cleared manually.", id);
+        info!("[qqbot-api:{}] Token cache cleared manually.", id);
     } else {
         TOKEN_CACHE.blocking_write().clear();
-        tracing::info!("[qqbot-api] All token caches cleared.");
+        info!("[qqbot-api] All token caches cleared.");
     }
 }
 
@@ -344,9 +346,7 @@ pub fn start_background_token_refresh(
     _client_secret: &str,
     _options: BackgroundTokenRefreshOptions,
 ) {
-    tracing::warn!(
-        "[qqbot-api] Background token refresh not implemented yet, will be available in Task 04"
-    );
+    warn!("[qqbot-api] Background token refresh not implemented yet, will be available in Task 04");
 }
 
 /// 停止后台 Token 刷新
@@ -357,7 +357,7 @@ pub fn start_background_token_refresh(
 /// # 注意
 /// 此功能将在 Task 04 中实现。
 pub fn stop_background_token_refresh(_app_id: &str) {
-    tracing::debug!("[qqbot-api] Stop background refresh not implemented yet");
+    debug!("[qqbot-api] Stop background refresh not implemented yet");
 }
 
 /// 检查后台 Token 刷新是否运行

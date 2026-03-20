@@ -21,7 +21,7 @@
 //!     let open_id = "user_openid";
 //!     let content = "Hello, bot!";
 //!
-//!     let response = send_c2c_message(token, open_id, content, None).await?;
+//!     let response = send_c2c_message(token, open_id, content, None, None).await?;
 //!     println!("Message sent with ID: {}", response.id);
 //!
 //!     Ok(())
@@ -36,6 +36,7 @@
 use crate::events::types::{MarkdownParam, MarkdownPayload, MessageResponse};
 use crate::utils::error::{OpenClawError, Result};
 use crate::utils::retry::{retry_with_backoff, RetryConfig};
+use log::info;
 
 /// 消息发送的默认配置
 const DEFAULT_MSG_SEQ_MAX: u32 = 65535;
@@ -90,7 +91,7 @@ pub async fn send_c2c_message(
     msg_id: Option<&str>,
     ref_idx: Option<&str>,
 ) -> Result<MessageResponse> {
-    tracing::info!("[qqbot-api] >>> POST /v2/users/{}/messages", open_id);
+    info!("[qqbot-api] >>> POST /v2/users/{}/messages", open_id);
 
     let msg_seq = generate_msg_seq();
 
@@ -110,7 +111,7 @@ pub async fn send_c2c_message(
     )
     .await;
 
-    tracing::debug!("[qqbot-api] <<< Response: {:?}", result);
+    log::debug!("[qqbot-api] <<< Response: {:?}", result);
     result
 }
 
@@ -130,7 +131,7 @@ pub async fn send_c2c_input_notify(
     input_second: u32,
     msg_id: &str,
 ) -> Result<()> {
-    tracing::info!("[qqbot-api] >>> POST /v2/users/{}/typing", open_id);
+    log::info!("[qqbot-api] >>> POST /v2/users/{}/typing", open_id);
 
     let msg_seq = generate_msg_seq();
 
@@ -171,7 +172,7 @@ pub async fn send_channel_message(
     content: &str,
     msg_id: Option<&str>,
 ) -> Result<MessageResponse> {
-    tracing::info!("[qqbot-api] >>> POST /channels/{}/messages", channel_id);
+    info!("[qqbot-api] >>> POST /channels/{}/messages", channel_id);
 
     let msg_seq = generate_msg_seq();
 
@@ -191,7 +192,7 @@ pub async fn send_channel_message(
     )
     .await;
 
-    tracing::debug!("[qqbot-api] <<< Response: {:?}", result);
+    log::debug!("[qqbot-api] <<< Response: {:?}", result);
     result
 }
 
@@ -214,7 +215,7 @@ pub async fn send_group_message(
     content: &str,
     msg_id: Option<&str>,
 ) -> Result<MessageResponse> {
-    tracing::info!("[qqbot-api] >>> POST /v2/groups/{}/messages", group_openid);
+    info!("[qqbot-api] >>> POST /v2/groups/{}/messages", group_openid);
 
     let msg_seq = generate_msg_seq();
 
@@ -233,7 +234,7 @@ pub async fn send_group_message(
     )
     .await;
 
-    tracing::debug!("[qqbot-api] <<< Response: {:?}", result);
+    log::debug!("[qqbot-api] <<< Response: {:?}", result);
     result
 }
 
@@ -254,7 +255,7 @@ pub async fn send_proactive_c2c_message(
     open_id: &str,
     content: &str,
 ) -> Result<MessageResponse> {
-    tracing::info!(
+    log::info!(
         "[qqbot-api] >>> POST /v2/users/{}/messages (proactive)",
         open_id
     );
@@ -275,7 +276,7 @@ pub async fn send_proactive_c2c_message(
     )
     .await;
 
-    tracing::debug!("[qqbot-api] <<< Response: {:?}", result);
+    log::debug!("[qqbot-api] <<< Response: {:?}", result);
     result
 }
 
@@ -296,7 +297,7 @@ pub async fn send_proactive_group_message(
     group_openid: &str,
     content: &str,
 ) -> Result<MessageResponse> {
-    tracing::info!(
+    log::info!(
         "[qqbot-api] >>> POST /v2/groups/{}/messages (proactive)",
         group_openid
     );
@@ -317,7 +318,7 @@ pub async fn send_proactive_group_message(
     )
     .await;
 
-    tracing::debug!("[qqbot-api] <<< Response: {:?}", result);
+    log::debug!("[qqbot-api] <<< Response: {:?}", result);
     result
 }
 
@@ -380,16 +381,16 @@ where
         .map_err(|e| OpenClawError::Http(e))?;
 
     if !response.status().is_success() {
+        let status = response.status();
         let error_body = response.text().await.unwrap_or_default();
-        return Err(OpenClawError::Http(reqwest::Error::from(
-            std::io::Error::new(
-                std::io::ErrorKind::Other,
-                format!("HTTP {}: {}", response.status(), error_body),
-            ),
+        return Err(OpenClawError::Other(format!(
+            "HTTP {}: {}",
+            status,
+            error_body
         )));
     }
 
-    let result: T = response.json().await.map_err(|e| OpenClawError::Json(e))?;
+    let result: T = response.json().await.map_err(|e| OpenClawError::Http(e))?;
     Ok(result)
 }
 

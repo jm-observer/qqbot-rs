@@ -309,6 +309,7 @@ fn rand_u16() -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::{Datelike, Timelike};
 
     #[test]
     fn test_now_millis() {
@@ -320,7 +321,8 @@ mod tests {
     #[test]
     fn test_now_utc() {
         let now = now_utc();
-        assert!(now > chrono::UNIX_EPOCH.into());
+        let epoch = DateTime::<Utc>::from_timestamp(0, 0).unwrap();
+        assert!(now > epoch);
     }
 
     #[test]
