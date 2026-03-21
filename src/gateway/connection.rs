@@ -64,21 +64,6 @@ pub struct GatewayConfig {
     pub heartbeat_timeout_ms: u64,
 }
 
-impl Default for GatewayConfig {
-    fn default() -> Self {
-        Self {
-            // todo
-            ws_url: "wss://api.sgroup.qq.com".to_string(),
-            app_id: String::new(),
-            client_secret: String::new(),
-            intents: crate::events::types::intents::FULL_INTENTS,
-            shard: [0, 1],
-            reconnect_max_attempts: 100,
-            heartbeat_timeout_ms: 60000,
-        }
-    }
-}
-
 /// 网关连接管理器
 ///
 /// 负责管理 WebSocket 连接的整个生命周期。
@@ -632,31 +617,29 @@ pub async fn disconnect() {
 mod tests {
     use super::*;
 
+    fn test_config() -> GatewayConfig {
+        GatewayConfig {
+            ws_url: "wss://api.sgroup.qq.com".to_string(),
+            app_id: "test_app".to_string(),
+            client_secret: "test_secret".to_string(),
+            intents: crate::events::types::intents::FULL_INTENTS,
+            shard: [0, 1],
+            reconnect_max_attempts: 100,
+            heartbeat_timeout_ms: 60000,
+        }
+    }
+
     #[test]
-    fn test_gateway_config_default() {
-        let config = GatewayConfig::default();
+    fn test_gateway_config_fields() {
+        let config = test_config();
         assert_eq!(config.ws_url, "wss://api.sgroup.qq.com");
         assert_eq!(config.shard, [0, 1]);
         assert_eq!(config.reconnect_max_attempts, 100);
     }
 
-    #[test]
-    fn test_gateway_config_builder() {
-        let config = GatewayConfig {
-            ws_url: "wss://custom.example.com".to_string(),
-            app_id: "123456".to_string(),
-            client_secret: "secret".to_string(),
-            ..Default::default()
-        };
-
-        assert_eq!(config.ws_url, "wss://custom.example.com");
-        assert_eq!(config.app_id, "123456");
-        assert_eq!(config.client_secret, "secret");
-    }
-
     #[tokio::test]
     async fn test_gateway_connection_new() {
-        let config = GatewayConfig::default();
+        let config = test_config();
         let gateway = GatewayConnection::new(config);
 
         assert_eq!(gateway.get_state().await, ConnectionState::Disconnected);
@@ -666,7 +649,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_gateway_clone() {
-        let config = GatewayConfig::default();
+        let config = test_config();
         let gateway1 = GatewayConnection::new(config);
         let gateway2 = gateway1.clone();
 

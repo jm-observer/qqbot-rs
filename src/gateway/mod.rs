@@ -50,31 +50,29 @@ pub use resume::{clear_session, load_session, resume_session, save_session};
 mod tests {
     use super::*;
 
+    fn test_config() -> GatewayConfig {
+        GatewayConfig {
+            ws_url: "wss://api.sgroup.qq.com".to_string(),
+            app_id: "test_app".to_string(),
+            client_secret: "test_secret".to_string(),
+            intents: crate::events::types::intents::FULL_INTENTS,
+            shard: [0, 1],
+            reconnect_max_attempts: 100,
+            heartbeat_timeout_ms: 60000,
+        }
+    }
+
     #[test]
-    fn test_gateway_config_default() {
-        let config = GatewayConfig::default();
+    fn test_gateway_config_fields() {
+        let config = test_config();
         assert_eq!(config.ws_url, "wss://api.sgroup.qq.com");
         assert_eq!(config.shard, [0, 1]);
         assert_eq!(config.reconnect_max_attempts, 100);
     }
 
-    #[test]
-    fn test_gateway_config_builder() {
-        let config = GatewayConfig {
-            ws_url: "wss://custom.example.com".to_string(),
-            app_id: "123456".to_string(),
-            client_secret: "secret".to_string(),
-            ..Default::default()
-        };
-
-        assert_eq!(config.ws_url, "wss://custom.example.com");
-        assert_eq!(config.app_id, "123456");
-        assert_eq!(config.client_secret, "secret");
-    }
-
     #[tokio::test]
     async fn test_gateway_connection_new() {
-        let config = GatewayConfig::default();
+        let config = test_config();
         let gateway = GatewayConnection::new(config);
 
         assert_eq!(gateway.get_state().await, ConnectionState::Disconnected);

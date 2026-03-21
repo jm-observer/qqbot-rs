@@ -4,29 +4,23 @@
 //!
 //! # 模块结构
 //!
-//! - **auth**: Token 认证和刷新
-//! - **messages**: 消息发送（文本、图片、语音、视频、文件）
+//! - **auth**: Token 认证和刷新（含后台自动刷新）
+//! - **messages**: 消息发送（文本、Markdown）
+//! - **media**: 媒体文件上传（图片、语音、视频、文件）
 //! - **client**: HTTP 客户端封装
 //!
 //! # 示例
 //!
-//! ```rust
+//! ```rust,no_run
 //! use qqbot_rs::api::auth::get_access_token;
 //! use qqbot_rs::utils::error::Result;
 //!
 //! #[tokio::main]
 //! async fn example() -> Result<()> {
-//!     // 获取访问令牌
 //!     let token = get_access_token("your_app_id", "your_client_secret").await?;
-//!
-//!     // 使用 token 发送消息...
 //!     Ok(())
 //! }
 //! ```
-//!
-//! # 注意
-//!
-//! 完整功能将在 Task 04 中实现。
 
 pub mod auth;
 pub mod client;
@@ -35,12 +29,16 @@ pub mod messages;
 
 pub use auth::{
     clear_token_cache, get_access_token, get_gateway_url, get_token_status,
-    start_background_token_refresh, stop_background_token_refresh,
+    is_background_token_refresh_running, start_background_token_refresh,
+    stop_background_token_refresh,
 };
-pub use media::{upload_c2c_media, upload_group_media};
-pub use messages::{send_c2c_message, send_channel_message, send_group_message};
+pub use media::{upload_c2c_media, upload_group_media, MediaUploadResult};
+pub use messages::{
+    api_request_with_retry, is_markdown_support, send_c2c_input_notify, send_c2c_message,
+    send_channel_message, send_group_message, send_proactive_c2c_message,
+    send_proactive_group_message, set_markdown_support,
+};
 
-// 占位常量
 pub const API_BASE: &str = "https://api.sgroup.qq.com";
 pub const TOKEN_URL: &str = "https://bots.qq.com/app/getAppAccessToken";
 pub const DEFAULT_API_TIMEOUT: u64 = 30000;

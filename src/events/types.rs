@@ -742,11 +742,11 @@ pub mod media_file_type {
     /// 图片文件类型
     pub const IMAGE: u32 = 1;
 
-    /// 语音文件类型
-    pub const VOICE: u32 = 2;
-
     /// 视频文件类型
-    pub const VIDEO: u32 = 3;
+    pub const VIDEO: u32 = 2;
+
+    /// 语音文件类型
+    pub const VOICE: u32 = 3;
 
     /// 文件类型
     pub const FILE: u32 = 4;

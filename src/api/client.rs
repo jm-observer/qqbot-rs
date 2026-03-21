@@ -1,15 +1,11 @@
 //! QQBot HTTP 客户端模块
 //!
-//! 提供 HTTP 客户端的通用封装和配置。
-//!
-//! # 注意
-//!
-//! 完整功能将在 Task 04 中实现。
+//! 提供全局共享的 HTTP 客户端和自定义超时客户端工厂。
 
 use crate::utils::error::{BotError, Result};
 use reqwest::Client;
 
-/// HTTP 客户端实例
+/// HTTP 客户端实例（30 秒超时）
 static HTTP_CLIENT: once_cell::sync::Lazy<Client> = once_cell::sync::Lazy::new(|| {
     Client::builder()
         .timeout(std::time::Duration::from_secs(30))
@@ -26,9 +22,6 @@ pub fn get_client() -> &'static Client {
 ///
 /// # 参数
 /// * `timeout` - 请求超时时间
-///
-/// # 返回值
-/// 新的 HTTP 客户端
 pub fn create_client(timeout: std::time::Duration) -> Result<Client> {
     Client::builder()
         .timeout(timeout)
@@ -43,7 +36,6 @@ mod tests {
     #[test]
     fn test_get_client() {
         let _client = get_client();
-        // Client exists if we got here without panicking
     }
 
     #[test]
