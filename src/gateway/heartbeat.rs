@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 心跳机制模块
+//! QQBot 心跳机制模块
 //!
 //! 负责 WebSocket 连接的心跳维护，确保连接活跃。
 //!

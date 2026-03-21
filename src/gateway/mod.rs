@@ -5,8 +5,8 @@
 //! # 示例
 //!
 //! ```rust,no_run
-//! use openclaw_qqbot::gateway::{GatewayConnection, GatewayConfig};
-//! use openclaw_qqbot::events::types::BotEvent;
+//! use qqbot_rs::gateway::{GatewayConnection, GatewayConfig};
+//! use qqbot_rs::events::types::BotEvent;
 //!
 //! #[tokio::main]
 //! async fn main() -> Result<(), Box<dyn std::error::Error>> {

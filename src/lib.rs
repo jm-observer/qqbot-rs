@@ -13,7 +13,7 @@
 //! # 示例
 //!
 //! ```rust,no_run
-//! use openclaw_qqbot::gateway::{GatewayConnection, GatewayConfig};
+//! use qqbot_rs::gateway::{GatewayConnection, GatewayConfig};
 //!
 //! #[tokio::main]
 //! async fn main() {

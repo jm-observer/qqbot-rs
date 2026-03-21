@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 会话恢复模块
+//! QQBot 会话恢复模块
 //!
 //! 负责 WebSocket 会话的持久化和恢复，支持断线重连后恢复会话状态。
 //!
@@ -46,11 +46,7 @@ static SESSION_STORE: Lazy<Arc<Mutex<HashMap<String, SessionData>>>> =
     Lazy::new(|| Arc::new(Mutex::new(HashMap::new())));
 
 /// 保存会话状态（内存 + 文件持久化）
-pub async fn save_session(
-    session_id: &str,
-    last_seq: Option<u64>,
-    account_id: &str,
-) -> Result<()> {
+pub async fn save_session(session_id: &str, last_seq: Option<u64>, account_id: &str) -> Result<()> {
     let now = now_millis();
     let session_data = SessionData {
         session_id: session_id.to_string(),
@@ -69,6 +65,7 @@ pub async fn save_session(
         .insert(account_id.to_string(), session_data.clone());
 
     // 持久化到文件
+    // todo remove
     if let Err(e) = persist_session_to_file(&session_data).await {
         log::warn!("[session] Failed to persist session to file: {}", e);
     }
@@ -105,8 +102,7 @@ pub async fn clear_session(account_id: &str) -> Result<()> {
 
     // 删除文件
     let data_dir = get_qqbot_data_dir();
-    let session_path =
-        std::path::Path::new(&data_dir).join(format!("session-{}.json", account_id));
+    let session_path = std::path::Path::new(&data_dir).join(format!("session-{}.json", account_id));
     if session_path.exists() {
         if let Err(e) = tokio::fs::remove_file(&session_path).await {
             log::warn!("[session] Failed to remove session file: {}", e);
@@ -118,33 +114,32 @@ pub async fn clear_session(account_id: &str) -> Result<()> {
 }
 
 /// 恢复会话（构建 Resume 载荷）
-pub async fn resume_session(
-    _access_token: &str,
-    _session_id: &str,
-    _seq: u64,
-) -> Result<()> {
+/// ??
+pub async fn resume_session(_access_token: &str, _session_id: &str, _seq: u64) -> Result<()> {
     // Resume 逻辑由 connection.rs 的 send_resume 直接处理
     Ok(())
 }
 
 /// 获取数据目录路径
+/// todo remove
 fn get_qqbot_data_dir() -> String {
     std::env::var("QQBOT_DATA_DIR").unwrap_or_else(|_| {
         #[cfg(target_os = "windows")]
         return format!(
-            "{}\\.openclaw\\qqbot",
+            "{}\\.qqbot\\qqbot",
             std::env::var("USERPROFILE").unwrap_or_else(|_| ".".to_string())
         );
 
         #[cfg(not(target_os = "windows"))]
         return format!(
-            "{}/.openclaw/qqbot",
+            "{}/.qqbot/qqbot",
             std::env::var("HOME").unwrap_or_else(|_| ".".to_string())
         );
     })
 }
 
 /// 持久化会话到文件
+/// todo remove
 pub async fn persist_session_to_file(session_data: &SessionData) -> Result<()> {
     let data_dir = get_qqbot_data_dir();
     let dir_path = std::path::Path::new(&data_dir);
@@ -172,10 +167,10 @@ pub async fn persist_session_to_file(session_data: &SessionData) -> Result<()> {
 }
 
 /// 从文件加载会话
+/// todo remove
 pub async fn load_session_from_file(account_id: &str) -> Option<SessionData> {
     let data_dir = get_qqbot_data_dir();
-    let session_path =
-        std::path::Path::new(&data_dir).join(format!("session-{}.json", account_id));
+    let session_path = std::path::Path::new(&data_dir).join(format!("session-{}.json", account_id));
 
     if !session_path.exists() {
         return None;
@@ -195,10 +190,7 @@ pub async fn load_session_from_file(account_id: &str) -> Option<SessionData> {
                 .and_then(|v| v.as_str())
                 .unwrap_or(account_id)
                 .to_string();
-            let saved_at = data
-                .get("saved_at")
-                .and_then(|v| v.as_i64())
-                .unwrap_or(0);
+            let saved_at = data.get("saved_at").and_then(|v| v.as_i64()).unwrap_or(0);
             let app_id = data
                 .get("app_id")
                 .and_then(|v| v.as_str())
@@ -293,6 +285,6 @@ mod tests {
     fn test_get_qqbot_data_dir() {
         let dir = get_qqbot_data_dir();
         assert!(!dir.is_empty());
-        assert!(dir.contains(".openclaw") || dir.contains("openclaw"));
+        assert!(dir.contains(".qqbot") || dir.contains("qqbot"));
     }
 }

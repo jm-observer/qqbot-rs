@@ -1,4 +1,8 @@
-# OpenClaw QQBot Rust 重写计划
+qqbot-rs/doc/index.md
+```
+
+```markdown
+# QQBot Rust 重写计划
 
 ## 项目概述
 
@@ -118,3 +122,18 @@ docs/rust-port/
 | 日期 | 版本 | 说明 |
 |------|------|------|
 | 2025-01-XX | v0.1 | 初始计划创建 |
+```
+
+<tool_call>
+<function=edit_file>
+<parameter=display_description>
+将 doc/tasks/01-project-setup.md 中的 openclaw 替换为 qqbot
+</parameter>
+<parameter=path>
+qqbot-rs/doc/tasks/01-project-setup.md
+</parameter>
+<parameter=mode>
+edit
+</parameter>
+</function>
+</tool_call>

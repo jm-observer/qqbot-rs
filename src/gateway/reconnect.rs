@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 重连策略模块
+//! QQBot 重连策略模块
 //!
 //! 负责 WebSocket 连接断开后的自动重连逻辑。
 //!

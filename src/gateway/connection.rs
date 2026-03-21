@@ -15,8 +15,8 @@ use crate::gateway::resume;
 use crate::utils::error::{BotError, Result};
 use crate::utils::time::now_millis;
 use futures_util::{SinkExt, StreamExt};
-use std::sync::Arc;
 use log::{debug, info};
+use std::sync::Arc;
 use tokio::sync::RwLock;
 use tokio::time::Duration;
 use tungstenite::client::IntoClientRequest;
@@ -67,6 +67,7 @@ pub struct GatewayConfig {
 impl Default for GatewayConfig {
     fn default() -> Self {
         Self {
+            // todo
             ws_url: "wss://api.sgroup.qq.com".to_string(),
             app_id: String::new(),
             client_secret: String::new(),
@@ -161,10 +162,7 @@ impl GatewayConnection {
                         let strategy = handle_disconnect_code(code);
                         match strategy {
                             ReconnectStrategy::Abort => {
-                                log::error!(
-                                    "[gateway] Aborting, not reconnecting (code={})",
-                                    code
-                                );
+                                log::error!("[gateway] Aborting, not reconnecting (code={})", code);
                                 *self.state.write().await = ConnectionState::Failed;
                                 return Err(BotError::Other(format!(
                                     "Connection aborted by server (code={})",
@@ -180,11 +178,13 @@ impl GatewayConnection {
                                 *self.last_seq.write().await = None;
                                 // 清除磁盘会话 + 刷新 token（与 TypeScript 版一致）
                                 let _ = resume::clear_session(&self.config.app_id).await;
-                                crate::api::auth::clear_token_cache(Some(&self.config.app_id)).await;
+                                crate::api::auth::clear_token_cache(Some(&self.config.app_id))
+                                    .await;
                             }
                             ReconnectStrategy::RefreshToken => {
                                 log::info!("[gateway] Token refresh needed (code={})", code);
-                                crate::api::auth::clear_token_cache(Some(&self.config.app_id)).await;
+                                crate::api::auth::clear_token_cache(Some(&self.config.app_id))
+                                    .await;
                             }
                             ReconnectStrategy::WaitThenReconnect(ms) => {
                                 log::info!(
@@ -240,9 +240,7 @@ impl GatewayConnection {
                 >= crate::gateway::reconnect::MAX_QUICK_DISCONNECT_COUNT
             {
                 quick_disconnect_count = 0;
-                log::warn!(
-                    "[gateway] Too many quick disconnects, applying rate limit delay"
-                );
+                log::warn!("[gateway] Too many quick disconnects, applying rate limit delay");
                 crate::gateway::reconnect::RATE_LIMIT_DELAY
             } else {
                 get_reconnect_delay(reconnect_attempts)
@@ -264,11 +262,11 @@ impl GatewayConnection {
     async fn connect_once(
         &self,
         event_handler: &(dyn Fn(
-                BotEvent,
-            )
-                -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>>
-            + Send
-            + Sync),
+            BotEvent,
+        )
+            -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>>
+              + Send
+              + Sync),
     ) -> Result<Option<u16>> {
         // 获取 access_token
         let access_token =
@@ -288,11 +286,10 @@ impl GatewayConnection {
         let version = env!("CARGO_PKG_VERSION");
         request.headers_mut().insert(
             "User-Agent",
-            tungstenite::http::HeaderValue::from_str(&format!(
-                "QQBotPlugin/{} (Rust)",
-                version
-            ))
-            .unwrap_or_else(|_| tungstenite::http::HeaderValue::from_static("QQBotPlugin/0.0.0 (Rust)")),
+            tungstenite::http::HeaderValue::from_str(&format!("QQBotPlugin/{} (Rust)", version))
+                .unwrap_or_else(|_| {
+                    tungstenite::http::HeaderValue::from_static("QQBotPlugin/0.0.0 (Rust)")
+                }),
         );
         let (ws_stream, _) = tokio_tungstenite::connect_async(request).await?;
         let (mut write, mut read) = ws_stream.split();
@@ -718,8 +715,7 @@ mod tests {
             "guild_id": "guild-1"
         });
 
-        let event =
-            GatewayConnection::parse_dispatch_event("AT_MESSAGE_CREATE", data).unwrap();
+        let event = GatewayConnection::parse_dispatch_event("AT_MESSAGE_CREATE", data).unwrap();
         assert_eq!(event.event_type(), "AT_MESSAGE_CREATE");
         assert_eq!(event.message_id(), "guild-msg-101");
     }

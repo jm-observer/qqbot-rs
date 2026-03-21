@@ -216,9 +216,14 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
     );
 
     let text = response.text().await.map_err(|e| BotError::Http(e))?;
-    debug!("[qqbot-api:{}] Token response received ({}B)", app_id, text.len());
+    debug!(
+        "[qqbot-api:{}] Token response received ({}B)",
+        app_id,
+        text.len()
+    );
 
-    let response_data: TokenResponse = serde_json::from_str(&text).map_err(|e| BotError::Json(e))?;
+    let response_data: TokenResponse =
+        serde_json::from_str(&text).map_err(|e| BotError::Json(e))?;
 
     if response_data.access_token.is_empty() {
         return Err(BotError::Authentication(format!(
@@ -291,7 +296,7 @@ pub(crate) fn get_user_agent() -> String {
     let os = std::env::consts::OS;
     let rustc_version = rustc_version();
 
-    format!("QQBotPlugin/{}/{} ({})", version, os, rustc_version)
+    format!("QQBot/{}/{} ({})", version, os, rustc_version)
 }
 
 /// 获取 Rust 版本（简化版）
