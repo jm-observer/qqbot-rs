@@ -116,7 +116,7 @@ pub enum BotError {
 
 /// 便捷结果类型
 ///
-/// 使用 `OpenClawError` 作为错误类型的 `Result` 别名。
+/// 使用 `BotError` 作为错误类型的 `Result` 别名。
 pub type Result<T> = std::result::Result<T, BotError>;
 
 /// 扩展错误类型，用于 anyhow 风格

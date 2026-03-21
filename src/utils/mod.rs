@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 工具模块
+//! QQBot 工具模块
 //!
 //! 包含各种实用工具，如日志、错误处理、时间处理等。
 //!
@@ -13,7 +13,7 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::utils::error::{BotError, Result};
+//! use qqbot_rs::utils::error::{BotError, Result};
 //!
 //! fn example() -> Result<()> {
 //!     log::info!("应用启动完成");

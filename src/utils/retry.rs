@@ -1,12 +1,12 @@
-//! OpenClaw QQBot 重试模块
+//! QQBot 重试模块
 //!
 //! 提供灵活的重试机制，支持指数退避、最大重试次数、超时控制等功能。
 //!
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::utils::retry::{retry_with_backoff, RetryConfig};
-//! use openclaw_qqbot::utils::error::Result;
+//! use qqbot_rs::utils::retry::{retry_with_backoff, RetryConfig};
+//! use qqbot_rs::utils::error::Result;
 //!
 //! #[tokio::main]
 //! async fn example() -> Result<String> {
@@ -71,7 +71,7 @@ impl RetryConfig {
     ///
     /// # 示例
     /// ```rust
-    /// use openclaw_qqbot::utils::retry::RetryConfig;
+    /// use qqbot_rs::utils::retry::RetryConfig;
     ///
     /// let config = RetryConfig::new(5, 2000);
     /// assert_eq!(config.max_retries, 5);
@@ -176,8 +176,8 @@ fn rand_f64() -> f64 {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::retry::{retry_with_backoff, RetryConfig};
-/// use openclaw_qqbot::utils::error::Result;
+/// use qqbot_rs::utils::retry::{retry_with_backoff, RetryConfig};
+/// use qqbot_rs::utils::error::Result;
 ///
 /// #[tokio::main]
 /// async fn example() -> Result<String> {
@@ -308,7 +308,7 @@ where
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::retry::calculate_exponential_delay;
+/// use qqbot_rs::utils::retry::calculate_exponential_delay;
 ///
 /// let delay = calculate_exponential_delay(1000, 2.0, 0);
 /// assert_eq!(delay, 1000);

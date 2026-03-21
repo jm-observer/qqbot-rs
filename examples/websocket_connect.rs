@@ -18,20 +18,20 @@
 //! - 实际的 WebSocket 连接功能将在 Task 03 中完整实现
 //! - 需要配置有效的 appId 和 clientSecret 才能连接真实服务器
 
+use log::LevelFilter::Debug;
 use log::{debug, info, warn};
 use qqbot_rs::events::types::BotEvent;
 use qqbot_rs::gateway::{GatewayConfig, GatewayConnection};
 use qqbot_rs::utils::error::Result;
 use std::time::Duration;
-use log::LevelFilter::Debug;
 
 #[tokio::main]
 async fn main() -> Result<()> {
     // 初始化日志系统
 
-    let _ = custom_utils::logger::logger_feature("app", "debug,rustls=info", Debug, false).build();
+    let _ = custom_utils::logger::logger_feature("app", "debug,rustls=info,reqwest=info,tungstenite=info", Debug, false).build();
     info!("========================================");
-    info!("  OpenClaw QQBot WebSocket 连接示例");
+    info!("  QQBot WebSocket 连接示例");
     info!("========================================");
 
     // 从环境变量读取配置，或使用默认值
@@ -75,7 +75,9 @@ async fn main() -> Result<()> {
     info!("📊 初始连接状态: {:?}", initial_state);
 
     // 演示事件处理闭包
-    let event_handler = |event: BotEvent| -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>> {
+    let event_handler = |event: BotEvent| -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = ()> + Send + 'static>,
+    > {
         Box::pin(async move {
             info!("📨 收到事件：{}", event.event_type());
 

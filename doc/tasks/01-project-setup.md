@@ -1,3 +1,6 @@
+qqbot-rs/doc/tasks/01-project-setup.md
+```
+
 # Task 01: 项目初始化与基础架构
 
 ## 任务概述
@@ -46,20 +49,20 @@
 
 ```bash
 # 创建库项目（不是 binary，因为最终要嵌入到更大的系统中）
-cargo new openclaw-qqbot-rs --lib
+cargo new qqbot-rs --lib
 
 # 进入项目目录
-cd openclaw-qqbot-rs
+cd qqbot-rs
 ```
 
 ### 2. Cargo.toml 配置
 
 ```toml
 [package]
-name = "openclaw-qqbot"
+name = "qqbot-rs"
 version = "0.1.0"
 edition = "2021"
-description = "QQ Bot plugin for OpenClaw, written in Rust"
+description = "QQ Bot, written in Rust"
 license = "MIT"
 
 [dependencies]
@@ -123,11 +126,11 @@ use tracing_subscriber::{fmt, EnvFilter};
 /// 初始化日志系统
 /// 
 /// # 参数
-/// * `env_filter` - 日志过滤规则，如 "openclaw=debug,hyper=info"
+/// * `env_filter` - 日志过滤规则，如 "qqbot=debug,hyper=info"
 /// 
 /// # 示例
 /// ```rust
-/// init_logger("openclaw=debug");
+/// init_logger("qqbot=debug");
 /// ```
 pub fn init_logger(env_filter: &str) {
     tracing_subscriber::fmt()
@@ -142,7 +145,7 @@ pub fn init_logger(env_filter: &str) {
 
 /// 设置日志级别（用于测试）
 pub fn set_log_level(level: tracing::Level) {
-    let filter = EnvFilter::new(format!("openclaw={}", level));
+    let filter = EnvFilter::new(format!("qqbot={}", level));
     tracing_subscriber::fmt()
         .with_env_filter(filter)
         .init();
@@ -156,7 +159,7 @@ use thiserror::Error;
 
 /// 核心错误类型
 #[derive(Error, Debug)]
-pub enum OpenClawError {
+pub enum BotError {
     /// WebSocket 连接错误
     #[error("WebSocket error: {0}")]
     WebSocket(#[from] tokio_tungstenite::tungstenite::Error),
@@ -187,21 +190,21 @@ pub enum OpenClawError {
 }
 
 /// 便捷结果类型
-pub type Result<T> = std::result::Result<T, OpenClawError>;
+pub type Result<T> = std::result::Result<T, BotError>;
 ```
 
 ### 6. 库入口 (src/lib.rs)
 
 ```rust
-//! OpenClaw QQBot Rust 实现
+//! QQBot Rust 实现
 //! 
 //! # 示例
 //! ```rust
-//! use openclaw_qqbot::utils::{init_logger, error::Result};
+//! use qqbot_rs::utils::{init_logger, error::Result};
 //! 
 //! fn main() -> Result<()> {
-//!     init_logger("openclaw=debug");
-//!     tracing::info!("OpenClaw QQBot started");
+//!     init_logger("qqbot=debug");
+//!     tracing::info!("QQBot started");
 //!     Ok(())
 //! }
 //! ```
@@ -213,22 +216,22 @@ pub mod utils;
 pub mod config;
 
 pub use utils::logger::init_logger;
-pub use utils::error::{OpenClawError, Result};
+pub use utils::error::{BotError, Result};
 ```
 
 ### 7. 二进制入口 (src/main.rs)
 
 ```rust
-use openclaw_qqbot::{init_logger, Result};
+use qqbot_rs::{init_logger, Result};
 
 #[tokio::main]
 async fn main() -> Result<()> {
     // 初始化日志
     let env_filter = std::env::var("RUST_LOG")
-        .unwrap_or_else(|_| "openclaw=debug,hyper=info".to_string());
+        .unwrap_or_else(|_| "qqbot=debug,hyper=info".to_string());
     init_logger(&env_filter);
 
-    tracing::info!("OpenClaw QQBot Rust 启动");
+    tracing::info!("QQBot Rust 启动");
 
     // TODO: 后续任务中实现实际的网关连接逻辑
     tracing::warn!("WebSocket 网关尚未实现，请等待 Task 03");
@@ -292,11 +295,11 @@ cargo build --release
 
 ```rust
 // tests/utils_test.rs
-use openclaw_qqbot::utils::error::{OpenClawError, Result};
+use qqbot_rs::utils::error::{BotError, Result};
 
 #[test]
 fn test_error_display() {
-    let err = OpenClawError::Config("test error".to_string());
+    let err = BotError::Config("test error".to_string());
     assert_eq!(err.to_string(), "Configuration error: test error");
 }
 
@@ -305,8 +308,8 @@ fn test_error_from_websocket() {
     let ws_err = tokio_tungstenite::tungstenite::Error::Url(
         tokio_tungstenite::tungstenite::error::UrlError::UnsupportedUrlScheme
     );
-    let err: OpenClawError = ws_err.into();
-    assert!(matches!(err, OpenClawError::WebSocket(_)));
+    let err: BotError = ws_err.into();
+    assert!(matches!(err, BotError::WebSocket(_)));
 }
 ```
 
@@ -314,11 +317,11 @@ fn test_error_from_websocket() {
 
 ```rust
 // tests/integration_test.rs
-use openclaw_qqbot::{init_logger, Result};
+use qqbot_rs::{init_logger, Result};
 
 #[tokio::test]
 async fn test_logger_initialization() -> Result<()> {
-    init_logger("openclaw=debug");
+    init_logger("qqbot=debug");
     tracing::info!("Logger initialized successfully");
     // 如果能执行到这里说明日志初始化成功
     Ok(())
@@ -361,10 +364,10 @@ cargo clippy -- -D warnings
 
 ```bash
 # 日志级别
-RUST_LOG=openclaw=debug,hyper=info
+RUST_LOG=qqbot=debug,hyper=info
 
 # 测试模式
-OPENCLAW_TEST_MODE=true
+QQBOT_TEST_MODE=true
 ```
 
 ### 2. 日志输出示例
@@ -372,9 +375,9 @@ OPENCLAW_TEST_MODE=true
 期望的日志输出格式：
 
 ```
-2025-01-XXTXX:XX:XX+08:00  INFO openclaw_qqbot::utils::logger: OpenClaw QQBot Rust 启动
+2025-01-XXTXX:XX:XX+08:00  INFO qqbot_rs::utils::logger: QQBot Rust 启动
 2025-01-XXTXX:XX:XX+08:00  DEBUG tokio::runtime: Runtime initialized
-2025-01-XXTXX:XX:XX+08:00  WARN openclaw_qqbot: WebSocket 网关尚未实现，请等待 Task 03
+2025-01-XXTXX:XX:XX+08:00  WARN qqbot_rs: WebSocket 网关尚未实现，请等待 Task 03
 ```
 
 ---
@@ -403,3 +406,6 @@ OPENCLAW_TEST_MODE=true
 ## 下一步
 
 完成此任务后，继续执行 [Task 02: 数据结构定义](./02-data-types.md)
+```
+
+您需要这个文件吗？

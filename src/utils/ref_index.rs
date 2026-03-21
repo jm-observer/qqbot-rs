@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 引用索引工具模块
+//! QQBot 引用索引工具模块
 //!
 //! 提供消息引用索引的解析、生成和格式化功能。
 //! 引用索引用于消息之间的引用关系追踪，支持回复、引用等交互场景。
@@ -12,7 +12,7 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::utils::ref_index::{parse_ref_indices, format_ref_entry};
+//! use qqbot_rs::utils::ref_index::{parse_ref_indices, format_ref_entry};
 //!
 //! // 解析引用索引
 //! let ext = "ref_idx=abc123-def456 msg_idx=789ghi";
@@ -60,7 +60,7 @@ impl RefIndices {
     ///
     /// # 示例
     /// ```rust
-    /// use openclaw_qqbot::utils::ref_index::RefIndices;
+    /// use qqbot_rs::utils::ref_index::RefIndices;
     ///
     /// let indices = RefIndices::new(
     ///     Some("ref-123".to_string()),
@@ -112,7 +112,7 @@ impl std::fmt::Display for RefIndices {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::ref_index::parse_ref_indices;
+/// use qqbot_rs::utils::ref_index::parse_ref_indices;
 ///
 /// let ext = "ref_idx=abc123-def456 msg_idx=789ghi";
 /// let indices = parse_ref_indices(ext);
@@ -206,7 +206,7 @@ impl RefIndexEntry {
     ///
     /// # 示例
     /// ```rust
-    /// use openclaw_qqbot::utils::ref_index::RefIndexEntry;
+    /// use qqbot_rs::utils::ref_index::RefIndexEntry;
     ///
     /// let entry = RefIndexEntry::new(
     ///     "Hello world".to_string(),
@@ -270,7 +270,7 @@ impl RefIndexEntry {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::ref_index::{format_ref_entry, RefIndexEntry};
+/// use qqbot_rs::utils::ref_index::{format_ref_entry, RefIndexEntry};
 ///
 /// let entry = RefIndexEntry::new(
 ///     "Hello".to_string(),
@@ -314,7 +314,7 @@ pub fn format_ref_entry(msg_idx: &str, entry: &RefIndexEntry) -> String {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::ref_index::generate_msg_idx;
+/// use qqbot_rs::utils::ref_index::generate_msg_idx;
 ///
 /// let idx1 = generate_msg_idx();
 /// let idx2 = generate_msg_idx();

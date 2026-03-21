@@ -1,11 +1,11 @@
-//! OpenClaw QQBot 时间处理模块
+//! QQBot 时间处理模块
 //!
 //! 提供统一的时间戳处理、格式化、解析等功能。
 //!
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::utils::time::{now_millis, format_iso8601, parse_iso8601};
+//! use qqbot_rs::utils::time::{now_millis, format_iso8601, parse_iso8601};
 //!
 //! // 获取当前时间戳（毫秒）
 //! let now = now_millis();
@@ -27,7 +27,7 @@ use chrono::{DateTime, NaiveDateTime, Utc};
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::time::now_millis;
+/// use qqbot_rs::utils::time::now_millis;
 ///
 /// let now = now_millis();
 /// assert!(now > 0);
@@ -59,7 +59,7 @@ pub fn now_nanos() -> i64 {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::time::now_utc;
+/// use qqbot_rs::utils::time::now_utc;
 ///
 /// let now = now_utc();
 /// assert!(now > chrono::UNIX_EPOCH.into());
@@ -78,7 +78,7 @@ pub fn now_utc() -> DateTime<Utc> {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::time::{now_millis, format_iso8601};
+/// use qqbot_rs::utils::time::{now_millis, format_iso8601};
 ///
 /// let now = now_millis();
 /// let formatted = format_iso8601(now);
@@ -112,7 +112,7 @@ pub fn format_iso8601_nanos(timestamp_ns: i64) -> String {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::time::parse_iso8601;
+/// use qqbot_rs::utils::time::parse_iso8601;
 ///
 /// let result = parse_iso8601("2025-01-01T12:34:56.789Z");
 /// assert!(result.is_ok());
@@ -165,7 +165,7 @@ pub fn parse_iso8601_to_datetime(s: &str) -> Result<DateTime<Utc>> {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::time::{timestamp_millis_to_datetime, now_millis};
+/// use qqbot_rs::utils::time::{timestamp_millis_to_datetime, now_millis};
 ///
 /// let now = now_millis();
 /// let dt = timestamp_millis_to_datetime(now);
@@ -186,7 +186,7 @@ pub fn timestamp_millis_to_datetime(timestamp_ms: i64) -> DateTime<Utc> {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::time::time_diff_millis;
+/// use qqbot_rs::utils::time::time_diff_millis;
 ///
 /// let start = 1000;
 /// let end = 1500;
@@ -219,7 +219,7 @@ pub fn time_diff_seconds(start: i64, end: i64) -> i64 {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::time::{is_within_duration, now_millis};
+/// use qqbot_rs::utils::time::{is_within_duration, now_millis};
 ///
 /// let now = now_millis();
 /// assert!(is_within_duration(now, 60000)); // 1 分钟内
@@ -240,7 +240,7 @@ pub fn is_within_duration(timestamp: i64, duration_ms: i64) -> bool {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::time::{now_millis, format_pretty};
+/// use qqbot_rs::utils::time::{now_millis, format_pretty};
 ///
 /// let now = now_millis();
 /// let pretty = format_pretty(now);
@@ -285,7 +285,7 @@ pub fn format_relative(timestamp_ms: i64) -> String {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::utils::time::generate_timestamp_id;
+/// use qqbot_rs::utils::time::generate_timestamp_id;
 ///
 /// let id1 = generate_timestamp_id();
 /// let id2 = generate_timestamp_id();
