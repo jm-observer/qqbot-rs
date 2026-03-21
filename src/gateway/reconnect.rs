@@ -8,12 +8,9 @@
 //! - **错误码处理**: 根据不同错误码采取不同重连策略
 //! - **重连状态管理**: 跟踪重连次数和状态
 //!
-//! # 注意
+//! # 实现状态
 //!
-//! 完整功能将在 Task 03 中实现。
-//! 此模块提供接口定义和基本框架。
-
-use crate::utils::error::{OpenClawError, Result};
+//! 已完整实现指数退避重连、错误码策略和重连状态管理。
 
 /// 重连延迟配置（指数退避）
 pub const RECONNECT_DELAYS: &[u64] = &[
@@ -30,6 +27,13 @@ pub const QUICK_DISCONNECT_THRESHOLD: u64 = 5000;
 
 /// 最大重连次数
 pub const MAX_RECONNECT_ATTEMPTS: u32 = 100;
+
+/// 限流等待延迟（毫秒），与 TypeScript 版 RATE_LIMIT_DELAY 一致
+pub const RATE_LIMIT_DELAY: u64 = 60000;
+
+/// 连续快速断开次数上限，超过后触发限流等待
+/// 与 TypeScript 版 MAX_QUICK_DISCONNECT_COUNT 一致
+pub const MAX_QUICK_DISCONNECT_COUNT: u32 = 3;
 
 /// 计算重连延迟
 ///
@@ -99,7 +103,7 @@ pub enum ReconnectStrategy {
 }
 
 /// 重连状态
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ReconnectState {
     /// 当前重试次数
     pub attempt: u32,
@@ -115,18 +119,6 @@ pub struct ReconnectState {
 
     /// 是否需要重新 identify
     pub should_reidentify: bool,
-}
-
-impl Default for ReconnectState {
-    fn default() -> Self {
-        Self {
-            attempt: 0,
-            last_connect_time: 0,
-            quick_disconnect_count: 0,
-            should_refresh_token: false,
-            should_reidentify: false,
-        }
-    }
 }
 
 impl ReconnectState {

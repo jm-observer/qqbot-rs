@@ -17,7 +17,7 @@
 //! let parsed = parse_iso8601("2025-01-01T12:34:56.789Z").unwrap();
 //! ```
 
-use crate::utils::error::{OpenClawError, Result};
+use crate::utils::error::{BotError, Result};
 use chrono::{DateTime, LocalResult, NaiveDateTime, Utc};
 
 /// 获取当前时间戳（毫秒）
@@ -148,7 +148,7 @@ pub fn parse_iso8601_to_datetime(s: &str) -> Result<DateTime<Utc>> {
     // 尝试 RFC 3339 解析
     match DateTime::parse_from_rfc3339(s) {
         Ok(dt) => Ok(dt.with_timezone(&Utc)),
-        Err(e) => Err(OpenClawError::Time(format!(
+        Err(e) => Err(BotError::Time(format!(
             "Failed to parse timestamp '{}': {}",
             s, e
         ))),

@@ -206,7 +206,7 @@ impl EventDispatcher {
     /// # 注意
     /// 完整功能将在 Task 05 中实现
     pub fn dispatch(&self, _event: crate::events::types::BotEvent) -> Result<()> {
-        Err(crate::utils::error::OpenClawError::NotInitialized(
+        Err(crate::utils::error::BotError::NotInitialized(
             "事件分发功能将在 Task 05 中实现".to_string(),
         ))
     }

@@ -3,7 +3,7 @@
 //! 负责与 QQ 服务器的 WebSocket 连接的完整生命周期管理，
 //! 包括连接建立、消息处理、心跳维护、自动重连等。
 
-use crate::api::auth::get_access_token;
+use crate::api::auth::{get_access_token, get_gateway_url};
 use crate::events::types::{
     BotEvent, C2CMessageEvent, GroupMessageEvent, GuildMessageEvent, HelloData, OpCode, ReadyData,
     WSPayload,
@@ -11,12 +11,15 @@ use crate::events::types::{
 use crate::gateway::reconnect::{
     get_reconnect_delay, handle_disconnect_code, is_quick_disconnect, ReconnectStrategy,
 };
-use crate::utils::error::{OpenClawError, Result};
+use crate::gateway::resume;
+use crate::utils::error::{BotError, Result};
 use crate::utils::time::now_millis;
 use futures_util::{SinkExt, StreamExt};
 use std::sync::Arc;
+use log::{debug, info};
 use tokio::sync::RwLock;
 use tokio::time::Duration;
+use tungstenite::client::IntoClientRequest;
 use tungstenite::Message;
 
 /// WebSocket 流类型别名
@@ -134,7 +137,19 @@ impl GatewayConnection {
     ) -> Result<()> {
         log::info!("[gateway] Starting WebSocket Gateway");
 
+        // 尝试从磁盘加载上次的会话状态（支持进程重启后恢复）
+        if let Some((session_id, seq)) = resume::load_session(&self.config.app_id).await {
+            log::info!(
+                "[gateway] Restored session from disk: session_id={}, seq={}",
+                session_id,
+                seq
+            );
+            *self.session_id.write().await = Some(session_id);
+            *self.last_seq.write().await = Some(seq);
+        }
+
         let mut reconnect_attempts: u32 = 0;
+        let mut quick_disconnect_count: u32 = 0;
 
         loop {
             *self.state.write().await = ConnectionState::Connecting;
@@ -151,7 +166,7 @@ impl GatewayConnection {
                                     code
                                 );
                                 *self.state.write().await = ConnectionState::Failed;
-                                return Err(OpenClawError::Other(format!(
+                                return Err(BotError::Other(format!(
                                     "Connection aborted by server (code={})",
                                     code
                                 )));
@@ -163,10 +178,13 @@ impl GatewayConnection {
                                 );
                                 *self.session_id.write().await = None;
                                 *self.last_seq.write().await = None;
+                                // 清除磁盘会话 + 刷新 token（与 TypeScript 版一致）
+                                let _ = resume::clear_session(&self.config.app_id).await;
+                                crate::api::auth::clear_token_cache(Some(&self.config.app_id)).await;
                             }
                             ReconnectStrategy::RefreshToken => {
                                 log::info!("[gateway] Token refresh needed (code={})", code);
-                                crate::api::auth::clear_token_cache(Some(&self.config.app_id));
+                                crate::api::auth::clear_token_cache(Some(&self.config.app_id)).await;
                             }
                             ReconnectStrategy::WaitThenReconnect(ms) => {
                                 log::info!(
@@ -176,7 +194,16 @@ impl GatewayConnection {
                                 );
                                 tokio::time::sleep(Duration::from_millis(ms)).await;
                             }
-                            ReconnectStrategy::Normal => {}
+                            ReconnectStrategy::Normal => {
+                                // 关闭码 1000 表示正常关闭，不重连
+                                if code == 1000 {
+                                    log::info!(
+                                        "[gateway] Normal close (code=1000), not reconnecting"
+                                    );
+                                    *self.state.write().await = ConnectionState::Disconnected;
+                                    return Ok(());
+                                }
+                            }
                         }
                     }
                 }
@@ -189,8 +216,10 @@ impl GatewayConnection {
             let last_connect = *self.last_connect_time.read().await;
             if last_connect > 0 && !is_quick_disconnect(last_connect) {
                 reconnect_attempts = 0;
+                quick_disconnect_count = 0;
             } else {
                 reconnect_attempts += 1;
+                quick_disconnect_count += 1;
             }
 
             if reconnect_attempts >= self.config.reconnect_max_attempts {
@@ -199,13 +228,25 @@ impl GatewayConnection {
                     self.config.reconnect_max_attempts
                 );
                 *self.state.write().await = ConnectionState::Failed;
-                return Err(OpenClawError::Other(
+                return Err(BotError::Other(
                     "Max reconnect attempts reached".to_string(),
                 ));
             }
 
             *self.state.write().await = ConnectionState::Reconnecting;
-            let delay = get_reconnect_delay(reconnect_attempts);
+
+            // 连续快速断开次数超过阈值，使用限流等待（与 TypeScript 版一致）
+            let delay = if quick_disconnect_count
+                >= crate::gateway::reconnect::MAX_QUICK_DISCONNECT_COUNT
+            {
+                quick_disconnect_count = 0;
+                log::warn!(
+                    "[gateway] Too many quick disconnects, applying rate limit delay"
+                );
+                crate::gateway::reconnect::RATE_LIMIT_DELAY
+            } else {
+                get_reconnect_delay(reconnect_attempts)
+            };
             log::info!(
                 "[gateway] Reconnecting in {}ms (attempt {})",
                 delay,
@@ -232,9 +273,28 @@ impl GatewayConnection {
         // 获取 access_token
         let access_token =
             get_access_token(&self.config.app_id, &self.config.client_secret).await?;
+        log::info!("[gateway] Access token obtained successfully");
 
-        log::info!("[gateway] Connecting to {}", self.config.ws_url);
-        let (ws_stream, _) = tokio_tungstenite::connect_async(&self.config.ws_url).await?;
+        // 动态获取网关 URL（与 TypeScript 版 getGatewayUrl 对应）
+        let gateway_url = get_gateway_url(&access_token).await?;
+
+        log::info!("[gateway] Connecting to {}", gateway_url);
+        // 构建带 User-Agent 的 WebSocket 请求（与 TypeScript 版一致）
+        let mut request = gateway_url
+            .parse::<tungstenite::http::Uri>()
+            .map_err(|e| BotError::Other(format!("Invalid gateway URL: {}", e)))?
+            .into_client_request()
+            .map_err(|e| BotError::Other(format!("Failed to build WS request: {}", e)))?;
+        let version = env!("CARGO_PKG_VERSION");
+        request.headers_mut().insert(
+            "User-Agent",
+            tungstenite::http::HeaderValue::from_str(&format!(
+                "QQBotPlugin/{} (Rust)",
+                version
+            ))
+            .unwrap_or_else(|_| tungstenite::http::HeaderValue::from_static("QQBotPlugin/0.0.0 (Rust)")),
+        );
+        let (ws_stream, _) = tokio_tungstenite::connect_async(request).await?;
         let (mut write, mut read) = ws_stream.split();
 
         *self.state.write().await = ConnectionState::Connected;
@@ -250,6 +310,7 @@ impl GatewayConnection {
                 msg = read.next() => {
                     match msg {
                         Some(Ok(Message::Text(text))) => {
+                            debug!("message {text}");
                             let payload: WSPayload = match serde_json::from_str(&text) {
                                 Ok(p) => p,
                                 Err(e) => {
@@ -258,9 +319,17 @@ impl GatewayConnection {
                                 }
                             };
 
-                            // 更新序列号
+                            // 更新序列号并持久化（与 TypeScript 版一致，每次 seq 更新都保存到磁盘）
                             if let Some(s) = payload.s {
                                 *self.last_seq.write().await = Some(s);
+                                if let Some(ref sid) = *self.session_id.read().await {
+                                    let _ = resume::save_session(
+                                        sid,
+                                        Some(s),
+                                        &self.config.app_id,
+                                    )
+                                    .await;
+                                }
                             }
 
                             match payload.op {
@@ -306,13 +375,14 @@ impl GatewayConnection {
                                     if let Some(ref event_type) = payload.t {
                                         match event_type.as_str() {
                                             "READY" => {
+                                                info!("[gateway] Ready heartbeat");
                                                 let ready: ReadyData =
                                                     serde_json::from_value(payload.d)?;
                                                 *self.session_id.write().await =
                                                     Some(ready.session_id.clone());
                                                 *self.state.write().await =
                                                     ConnectionState::Identified;
-                                                log::info!(
+                                                info!(
                                                     "[gateway] Identified, session_id={}",
                                                     ready.session_id
                                                 );
@@ -331,6 +401,18 @@ impl GatewayConnection {
                                                 log::info!(
                                                     "[gateway] Session resumed successfully"
                                                 );
+
+                                                // 保存会话（与 TypeScript 版一致）
+                                                if let Some(ref sid) =
+                                                    *self.session_id.read().await
+                                                {
+                                                    let _ = resume::save_session(
+                                                        sid,
+                                                        *self.last_seq.read().await,
+                                                        &self.config.app_id,
+                                                    )
+                                                    .await;
+                                                }
                                             }
                                             _ => {
                                                 match Self::parse_dispatch_event(
@@ -376,7 +458,14 @@ impl GatewayConnection {
                                     if !can_resume {
                                         *self.session_id.write().await = None;
                                         *self.last_seq.write().await = None;
+                                        // 清除磁盘会话 + 刷新 token（与 TypeScript 版一致）
+                                        let _ = resume::clear_session(&self.config.app_id).await;
+                                        crate::api::auth::clear_token_cache(Some(
+                                            &self.config.app_id,
+                                        )).await;
                                     }
+                                    // 等待 3 秒后重连（与 TypeScript 版 scheduleReconnect(3000) 一致）
+                                    tokio::time::sleep(Duration::from_millis(3000)).await;
                                     break;
                                 }
 
@@ -452,7 +541,7 @@ impl GatewayConnection {
         write
             .send(Message::Text(payload.to_string()))
             .await
-            .map_err(|e| OpenClawError::WebSocket(e))?;
+            .map_err(BotError::WebSocket)?;
         log::info!("[gateway] Identify sent (intents={})", self.config.intents);
         Ok(())
     }
@@ -476,7 +565,7 @@ impl GatewayConnection {
         write
             .send(Message::Text(payload.to_string()))
             .await
-            .map_err(|e| OpenClawError::WebSocket(e))?;
+            .map_err(BotError::WebSocket)?;
         log::info!(
             "[gateway] Resume sent (session_id={}, seq={})",
             session_id,
@@ -504,7 +593,7 @@ impl GatewayConnection {
                 let e: GroupMessageEvent = serde_json::from_value(data)?;
                 Ok(BotEvent::GroupAtMessageCreate(e))
             }
-            _ => Err(OpenClawError::Other(format!(
+            _ => Err(BotError::Other(format!(
                 "Unknown event type: {}",
                 event_type
             ))),

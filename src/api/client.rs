@@ -6,7 +6,7 @@
 //!
 //! 完整功能将在 Task 04 中实现。
 
-use crate::utils::error::{OpenClawError, Result};
+use crate::utils::error::{BotError, Result};
 use reqwest::Client;
 
 /// HTTP 客户端实例
@@ -33,7 +33,7 @@ pub fn create_client(timeout: std::time::Duration) -> Result<Client> {
     Client::builder()
         .timeout(timeout)
         .build()
-        .map_err(|e| OpenClawError::Http(e))
+        .map_err(|e| BotError::Http(e))
 }
 
 #[cfg(test)]

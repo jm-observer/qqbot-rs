@@ -22,7 +22,7 @@ pub struct BotConfig {
     pub client_secret: String,
 
     /// 是否支持 Markdown 消息
-    #[serde(default)]
+    #[serde(rename = "markdownSupport", default)]
     pub markdown_support: bool,
 
     /// 系统提示词（可选）
@@ -31,11 +31,11 @@ pub struct BotConfig {
 
     /// 允许访问的用户 ID 列表
     /// 如果为空，则允许所有用户
-    #[serde(default)]
+    #[serde(rename = "allowFrom", default)]
     pub allow_from: Vec<String>,
 
     /// 音频格式策略
-    #[serde(default)]
+    #[serde(rename = "audioFormatPolicy", default)]
     pub audio_format_policy: AudioFormatPolicy,
 
     /// 图床服务器基础 URL（可选）

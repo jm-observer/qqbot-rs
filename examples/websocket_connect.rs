@@ -22,16 +22,14 @@ use log::{debug, info, warn};
 use qqbot_rs::events::types::BotEvent;
 use qqbot_rs::gateway::{GatewayConfig, GatewayConnection};
 use qqbot_rs::utils::error::Result;
-use qqbot_rs::utils::init_logger;
 use std::time::Duration;
+use log::LevelFilter::Debug;
 
 #[tokio::main]
 async fn main() -> Result<()> {
     // 初始化日志系统
-    let env_filter =
-        std::env::var("RUST_LOG").unwrap_or_else(|_| "qqbot_rs=debug,hyper=info".to_string());
-    init_logger(&env_filter);
 
+    let _ = custom_utils::logger::logger_feature("app", "debug,rustls=info", Debug, false).build();
     info!("========================================");
     info!("  OpenClaw QQBot WebSocket 连接示例");
     info!("========================================");

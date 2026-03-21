@@ -34,8 +34,8 @@ pub mod media;
 pub mod messages;
 
 pub use auth::{
-    clear_token_cache, get_access_token, get_token_status, start_background_token_refresh,
-    stop_background_token_refresh,
+    clear_token_cache, get_access_token, get_gateway_url, get_token_status,
+    start_background_token_refresh, stop_background_token_refresh,
 };
 pub use media::{upload_c2c_media, upload_group_media};
 pub use messages::{send_c2c_message, send_channel_message, send_group_message};

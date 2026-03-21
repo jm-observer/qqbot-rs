@@ -33,7 +33,7 @@
 //! 完整功能将在 Task 04 中实现。
 //! 此模块提供接口定义和基本框架。
 
-use crate::utils::error::{OpenClawError, Result};
+use crate::utils::error::{BotError, Result};
 use chrono::{DateTime, Utc};
 use log::{debug, info, warn};
 use serde::{Deserialize, Serialize};
@@ -177,7 +177,7 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
         .build()
-        .map_err(|e| OpenClawError::Http(e))?;
+        .map_err(|e| BotError::Http(e))?;
 
     let response = client
         .post(TOKEN_URL)
@@ -186,7 +186,7 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
         .json(&request_body)
         .send()
         .await
-        .map_err(|e| OpenClawError::Http(e))?;
+        .map_err(|e| BotError::Http(e))?;
 
     let trace_id = response
         .headers()
@@ -205,10 +205,14 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
         }
     );
 
-    let response_data: TokenResponse = response.json().await.map_err(|e| OpenClawError::Http(e))?;
+    let text = response.text().await.map_err(|e| BotError::Http(e))?;
+    info!("{text}");
 
-    if response_data.access_token.is_empty() {
-        return Err(OpenClawError::Authentication(format!(
+    // let response_data: TokenResponse = response.json().await.map_err(|e| BotError::Http(e))?;
+    let response_data: TokenResponse = serde_json::from_str(&text).map_err(|e| BotError::Json(e))?;
+
+        if response_data.access_token.is_empty() {
+        return Err(BotError::Authentication(format!(
             "Failed to get access_token: {}",
             response_data.access_token
         )));
@@ -231,18 +235,50 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
     Ok(response_data.access_token)
 }
 
+/// 将 JSON 中的字符串或数字统一反序列化为 i64
+fn deserialize_string_to_i64<'de, D>(deserializer: D) -> std::result::Result<i64, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de;
+
+    struct StringOrNumberVisitor;
+
+    impl<'de> de::Visitor<'de> for StringOrNumberVisitor {
+        type Value = i64;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+            formatter.write_str("a string or number representing an i64")
+        }
+
+        fn visit_str<E: de::Error>(self, value: &str) -> std::result::Result<i64, E> {
+            value.parse::<i64>().map_err(de::Error::custom)
+        }
+
+        fn visit_i64<E: de::Error>(self, value: i64) -> std::result::Result<i64, E> {
+            Ok(value)
+        }
+
+        fn visit_u64<E: de::Error>(self, value: u64) -> std::result::Result<i64, E> {
+            i64::try_from(value).map_err(de::Error::custom)
+        }
+    }
+
+    deserializer.deserialize_any(StringOrNumberVisitor)
+}
+
 /// Token 响应结构
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct TokenResponse {
     #[serde(rename = "access_token")]
     pub access_token: String,
 
-    #[serde(rename = "expires_in")]
+    #[serde(rename = "expires_in", deserialize_with = "deserialize_string_to_i64")]
     pub expires_in: i64,
 }
 
 /// 获取用户代理字符串
-fn get_user_agent() -> String {
+pub(crate) fn get_user_agent() -> String {
     let version = env!("CARGO_PKG_VERSION");
     let os = std::env::consts::OS;
     let rustc_version = rustc_version();
@@ -271,12 +307,12 @@ fn rustc_version() -> String {
 /// // 清空特定账号缓存
 /// clear_token_cache(Some("app_id"));
 /// ```
-pub fn clear_token_cache(app_id: Option<&str>) {
+pub async fn clear_token_cache(app_id: Option<&str>) {
     if let Some(id) = app_id {
-        TOKEN_CACHE.blocking_write().remove(id);
+        TOKEN_CACHE.write().await.remove(id);
         info!("[qqbot-api:{}] Token cache cleared manually.", id);
     } else {
-        TOKEN_CACHE.blocking_write().clear();
+        TOKEN_CACHE.write().await.clear();
         info!("[qqbot-api] All token caches cleared.");
     }
 }
@@ -301,8 +337,8 @@ pub fn clear_token_cache(app_id: Option<&str>) {
 ///     TokenStatusType::None => println!("No token cached"),
 /// }
 /// ```
-pub fn get_token_status(app_id: &str) -> TokenStatus {
-    let cache = TOKEN_CACHE.blocking_read();
+pub async fn get_token_status(app_id: &str) -> TokenStatus {
+    let cache = TOKEN_CACHE.read().await;
 
     if let Some(entry) = cache.get(app_id) {
         let now = Utc::now();
@@ -319,7 +355,7 @@ pub fn get_token_status(app_id: &str) -> TokenStatus {
             },
             expires_at: Some(entry.expires_at),
         }
-    } else if TOKEN_FETCH_PROMISES.blocking_lock().contains_key(app_id) {
+    } else if TOKEN_FETCH_PROMISES.lock().await.contains_key(app_id) {
         TokenStatus {
             status: TokenStatusType::Refreshing,
             expires_at: None,
@@ -364,9 +400,10 @@ pub fn stop_background_token_refresh(_app_id: &str) {
 ///
 /// # 返回值
 /// 如果后台刷新正在运行，返回 true
-pub fn is_background_token_refresh_running(app_id: &str) -> bool {
+pub async fn is_background_token_refresh_running(app_id: &str) -> bool {
     BACKGROUND_REFRESH_CONTROLLERS
-        .blocking_lock()
+        .lock()
+        .await
         .contains_key(app_id)
 }
 
@@ -391,6 +428,66 @@ impl Default for BackgroundTokenRefreshOptions {
 
 // 常量定义
 const TOKEN_URL: &str = "https://bots.qq.com/app/getAppAccessToken";
+const API_BASE_URL: &str = "https://api.sgroup.qq.com";
+
+/// 获取 WebSocket 网关 URL
+///
+/// 通过 REST API 动态获取 WebSocket 连接地址，
+/// 与 TypeScript 版本的 `getGatewayUrl` 对应。
+///
+/// # 参数
+/// * `access_token` - 访问令牌
+///
+/// # 返回值
+/// WebSocket 网关 URL 字符串
+///
+/// # 错误
+/// 如果请求失败或响应格式不正确，返回错误
+pub async fn get_gateway_url(access_token: &str) -> Result<String> {
+    let url = format!("{}/gateway", API_BASE_URL);
+
+    info!("[qqbot-api] >>> GET {}", url);
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(BotError::Http)?;
+
+    let response = client
+        .get(&url)
+        .header("Authorization", format!("QQBot {}", access_token))
+        .header("Content-Type", "application/json")
+        .header("User-Agent", get_user_agent())
+        .send()
+        .await
+        .map_err(BotError::Http)?;
+
+    if !response.status().is_success() {
+        let status = response.status();
+        let error_body = response.text().await.unwrap_or_default();
+        return Err(BotError::Other(format!(
+            "Failed to get gateway URL: HTTP {}: {}",
+            status, error_body
+        )));
+    }
+
+    let data: GatewayResponse = response.json().await.map_err(BotError::Http)?;
+
+    if data.url.is_empty() {
+        return Err(BotError::Other(
+            "Gateway response missing 'url' field".to_string(),
+        ));
+    }
+
+    info!("[qqbot-api] Gateway URL: {}", data.url);
+    Ok(data.url)
+}
+
+/// 网关 URL 响应结构
+#[derive(Debug, Deserialize)]
+struct GatewayResponse {
+    url: String,
+}
 
 #[cfg(test)]
 mod tests {
@@ -398,7 +495,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_get_token_status_none() {
-        let status = get_token_status("nonexistent_app");
+        let status = get_token_status("nonexistent_app").await;
         assert_eq!(status.status, TokenStatusType::None);
         assert!(status.expires_at.is_none());
     }
@@ -406,15 +503,15 @@ mod tests {
     #[tokio::test]
     async fn test_clear_token_cache() {
         // 测试清空所有缓存
-        clear_token_cache(None);
+        clear_token_cache(None).await;
 
         // 测试清空特定账号缓存
-        clear_token_cache(Some("test_app"));
+        clear_token_cache(Some("test_app")).await;
     }
 
     #[tokio::test]
     async fn test_is_background_refresh_running() {
-        let is_running = is_background_token_refresh_running("test_app");
+        let is_running = is_background_token_refresh_running("test_app").await;
         // 初始状态下应该没有运行的后台刷新
         assert!(!is_running);
     }

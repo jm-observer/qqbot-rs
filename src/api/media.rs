@@ -14,7 +14,7 @@
 //! 完整功能将在 Task 04 中实现。
 //! 此模块提供接口定义和基本框架。
 
-use crate::utils::error::{OpenClawError, Result};
+use crate::utils::error::{BotError, Result};
 
 /// 媒体文件类型
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,7 +70,7 @@ pub async fn upload_c2c_media(
     _file_path: &str,
     _media_type: MediaType,
 ) -> Result<MediaUploadResult> {
-    Err(OpenClawError::NotInitialized(
+    Err(BotError::NotInitialized(
         "媒体上传功能将在 Task 04 中实现".to_string(),
     ))
 }
@@ -91,35 +91,35 @@ pub async fn upload_group_media(
     _file_path: &str,
     _media_type: MediaType,
 ) -> Result<MediaUploadResult> {
-    Err(OpenClawError::NotInitialized(
+    Err(BotError::NotInitialized(
         "群组媒体上传功能将在 Task 04 中实现".to_string(),
     ))
 }
 
 /// 上传图片
 pub async fn upload_image(_file_path: &str) -> Result<MediaUploadResult> {
-    Err(OpenClawError::NotInitialized(
+    Err(BotError::NotInitialized(
         "图片上传功能尚未实现".to_string(),
     ))
 }
 
 /// 上传语音
 pub async fn upload_voice(_file_path: &str) -> Result<MediaUploadResult> {
-    Err(OpenClawError::NotInitialized(
+    Err(BotError::NotInitialized(
         "语音上传功能尚未实现".to_string(),
     ))
 }
 
 /// 上传视频
 pub async fn upload_video(_file_path: &str) -> Result<MediaUploadResult> {
-    Err(OpenClawError::NotInitialized(
+    Err(BotError::NotInitialized(
         "视频上传功能尚未实现".to_string(),
     ))
 }
 
 /// 上传文件
 pub async fn upload_file(_file_path: &str) -> Result<MediaUploadResult> {
-    Err(OpenClawError::NotInitialized(
+    Err(BotError::NotInitialized(
         "文件上传功能尚未实现".to_string(),
     ))
 }

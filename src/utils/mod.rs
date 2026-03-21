@@ -23,18 +23,13 @@
 //! ```
 
 pub mod error;
-pub mod logger;
 pub mod ref_index;
 pub mod retry;
 pub mod time;
 
 pub use error::{
     authentication_error, config_error, media_error, message_error, session_error, timeout_error,
-    AnyhowResult, OpenClawError, Result,
-};
-pub use logger::{
-    debug_with_prefix, error_with_prefix, info_with_prefix, init_logger, log_with_prefix,
-    set_log_level, warn_with_prefix,
+    AnyhowResult, BotError, Result,
 };
 pub use ref_index::{
     format_ref_entry, generate_msg_idx, parse_ref_indices, RefAttachment, RefIndexEntry,

@@ -22,7 +22,7 @@ use thiserror::Error;
 /// 定义了 OpenClaw QQBot 可能遇到的所有错误类型。
 /// 所有内部错误都会转换为这个类型对外暴露。
 #[derive(Error, Debug)]
-pub enum OpenClawError {
+pub enum BotError {
     /// WebSocket 连接错误
     ///
     /// 包含底层 tungstenite 库的错误信息。
@@ -117,7 +117,7 @@ pub enum OpenClawError {
 /// 便捷结果类型
 ///
 /// 使用 `OpenClawError` 作为错误类型的 `Result` 别名。
-pub type Result<T> = std::result::Result<T, OpenClawError>;
+pub type Result<T> = std::result::Result<T, BotError>;
 
 /// 扩展错误类型，用于 anyhow 风格
 ///
@@ -127,37 +127,37 @@ pub type AnyhowResult<T> = anyhow::Result<T>;
 // ========== 错误转换实现 ==========
 
 /// 从 anyhow 错误转换
-impl From<anyhow::Error> for OpenClawError {
+impl From<anyhow::Error> for BotError {
     fn from(err: anyhow::Error) -> Self {
-        OpenClawError::Other(err.to_string())
+        BotError::Other(err.to_string())
     }
 }
 
 /// 从字符串转换
-impl From<String> for OpenClawError {
+impl From<String> for BotError {
     fn from(err: String) -> Self {
-        OpenClawError::Other(err)
+        BotError::Other(err)
     }
 }
 
 /// 从 &str 转换
-impl From<&str> for OpenClawError {
+impl From<&str> for BotError {
     fn from(err: &str) -> Self {
-        OpenClawError::Other(err.to_string())
+        BotError::Other(err.to_string())
     }
 }
 
 /// 从 chrono 解析错误转换
-impl From<chrono::ParseError> for OpenClawError {
-    fn from(err: chrono::ParseError) -> OpenClawError {
-        OpenClawError::Time(err.to_string())
+impl From<chrono::ParseError> for BotError {
+    fn from(err: chrono::ParseError) -> BotError {
+        BotError::Time(err.to_string())
     }
 }
 
 /// 从 url 解析错误转换
-impl From<url::ParseError> for OpenClawError {
-    fn from(err: url::ParseError) -> OpenClawError {
-        OpenClawError::Other(format!("URL parse error: {}", err))
+impl From<url::ParseError> for BotError {
+    fn from(err: url::ParseError) -> BotError {
+        BotError::Other(format!("URL parse error: {}", err))
     }
 }
 
@@ -170,8 +170,8 @@ impl From<url::ParseError> for OpenClawError {
 ///
 /// # 返回值
 /// 返回一个配置错误
-pub fn config_error(msg: impl Into<String>) -> OpenClawError {
-    OpenClawError::Config(msg.into())
+pub fn config_error(msg: impl Into<String>) -> BotError {
+    BotError::Config(msg.into())
 }
 
 /// 创建一个会话错误
@@ -181,8 +181,8 @@ pub fn config_error(msg: impl Into<String>) -> OpenClawError {
 ///
 /// # 返回值
 /// 返回一个会话错误
-pub fn session_error(msg: impl Into<String>) -> OpenClawError {
-    OpenClawError::Session(msg.into())
+pub fn session_error(msg: impl Into<String>) -> BotError {
+    BotError::Session(msg.into())
 }
 
 /// 创建一个认证错误
@@ -192,8 +192,8 @@ pub fn session_error(msg: impl Into<String>) -> OpenClawError {
 ///
 /// # 返回值
 /// 返回一个认证错误
-pub fn authentication_error(msg: impl Into<String>) -> OpenClawError {
-    OpenClawError::Authentication(msg.into())
+pub fn authentication_error(msg: impl Into<String>) -> BotError {
+    BotError::Authentication(msg.into())
 }
 
 /// 创建一个消息错误
@@ -203,8 +203,8 @@ pub fn authentication_error(msg: impl Into<String>) -> OpenClawError {
 ///
 /// # 返回值
 /// 返回一个消息错误
-pub fn message_error(msg: impl Into<String>) -> OpenClawError {
-    OpenClawError::Message(msg.into())
+pub fn message_error(msg: impl Into<String>) -> BotError {
+    BotError::Message(msg.into())
 }
 
 /// 创建一个媒体错误
@@ -214,8 +214,8 @@ pub fn message_error(msg: impl Into<String>) -> OpenClawError {
 ///
 /// # 返回值
 /// 返回一个媒体错误
-pub fn media_error(msg: impl Into<String>) -> OpenClawError {
-    OpenClawError::Media(msg.into())
+pub fn media_error(msg: impl Into<String>) -> BotError {
+    BotError::Media(msg.into())
 }
 
 /// 创建一个超时错误
@@ -225,8 +225,8 @@ pub fn media_error(msg: impl Into<String>) -> OpenClawError {
 ///
 /// # 返回值
 /// 返回一个超时错误
-pub fn timeout_error(msg: impl Into<String>) -> OpenClawError {
-    OpenClawError::Timeout(msg.into())
+pub fn timeout_error(msg: impl Into<String>) -> BotError {
+    BotError::Timeout(msg.into())
 }
 
 // ========== 测试 ==========
@@ -238,25 +238,25 @@ mod tests {
     #[test]
     fn test_websocket_error() {
         let ws_err = tungstenite::Error::ConnectionClosed;
-        let err: OpenClawError = ws_err.into();
+        let err: BotError = ws_err.into();
 
-        assert!(matches!(err, OpenClawError::WebSocket(_)));
+        assert!(matches!(err, BotError::WebSocket(_)));
         assert!(err.to_string().contains("WebSocket error"));
     }
 
     #[test]
     fn test_json_error() {
         let json_err = serde_json::from_str::<()>("invalid json").unwrap_err();
-        let err: OpenClawError = json_err.into();
+        let err: BotError = json_err.into();
 
-        assert!(matches!(err, OpenClawError::Json(_)));
+        assert!(matches!(err, BotError::Json(_)));
     }
 
     #[test]
     fn test_config_error() {
         let err = config_error("missing app_id");
 
-        assert!(matches!(err, OpenClawError::Config(_)));
+        assert!(matches!(err, BotError::Config(_)));
         assert_eq!(err.to_string(), "Configuration error: missing app_id");
     }
 
@@ -264,56 +264,56 @@ mod tests {
     fn test_session_error() {
         let err = session_error("invalid session_id");
 
-        assert!(matches!(err, OpenClawError::Session(_)));
+        assert!(matches!(err, BotError::Session(_)));
         assert_eq!(err.to_string(), "Session error: invalid session_id");
     }
 
     #[test]
     fn test_string_conversion() {
-        let err: OpenClawError = "custom error".to_string().into();
+        let err: BotError = "custom error".to_string().into();
 
-        assert!(matches!(err, OpenClawError::Other(_)));
+        assert!(matches!(err, BotError::Other(_)));
         assert_eq!(err.to_string(), "Other error: custom error");
     }
 
     #[test]
     fn test_str_conversion() {
-        let err: OpenClawError = "custom error".into();
+        let err: BotError = "custom error".into();
 
-        assert!(matches!(err, OpenClawError::Other(_)));
+        assert!(matches!(err, BotError::Other(_)));
         assert_eq!(err.to_string(), "Other error: custom error");
     }
 
     #[test]
     fn test_anyhow_conversion() {
         let anyhow_err = anyhow::anyhow!("anyhow error message");
-        let err: OpenClawError = anyhow_err.into();
+        let err: BotError = anyhow_err.into();
 
-        assert!(matches!(err, OpenClawError::Other(_)));
+        assert!(matches!(err, BotError::Other(_)));
     }
 
     #[test]
     fn test_io_error_conversion() {
         let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
-        let err: OpenClawError = io_err.into();
+        let err: BotError = io_err.into();
 
-        assert!(matches!(err, OpenClawError::Io(_)));
+        assert!(matches!(err, BotError::Io(_)));
     }
 
     #[test]
     fn test_regex_error_conversion() {
         let regex_err = regex::Regex::new("[invalid").unwrap_err();
-        let err: OpenClawError = regex_err.into();
+        let err: BotError = regex_err.into();
 
-        assert!(matches!(err, OpenClawError::Regex(_)));
+        assert!(matches!(err, BotError::Regex(_)));
     }
 
     #[test]
     fn test_error_chain() {
         // 测试错误链：多个错误可以组合
-        let err = OpenClawError::Message("outer".to_string());
-        let err: OpenClawError = err.to_string().into();
+        let err = BotError::Message("outer".to_string());
+        let err: BotError = err.to_string().into();
 
-        assert!(matches!(err, OpenClawError::Other(_)));
+        assert!(matches!(err, BotError::Other(_)));
     }
 }

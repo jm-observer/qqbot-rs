@@ -8,13 +8,12 @@
 //! - **事件过滤**: 支持事件过滤和筛选
 //! - **事件队列**: 维护事件处理队列
 //!
-//! # 注意
+//! # 实现状态
 //!
-//! 完整功能将在 Task 03/05 中实现。
-//! 此模块提供接口定义和基本框架。
+//! 基本框架已实现，完整事件分发功能将在 Task 05 中完成。
 
 use crate::events::types::BotEvent;
-use crate::utils::error::{OpenClawError, Result};
+use crate::utils::error::{BotError, Result};
 
 /// 事件处理器 trait
 pub trait EventHandler: Send + Sync {
@@ -38,7 +37,7 @@ impl EventDispatcher {
     /// # 注意
     /// 完整实现将在 Task 05 中完成。
     pub fn dispatch(&self, _event: BotEvent) -> Result<()> {
-        Err(OpenClawError::NotInitialized(
+        Err(BotError::NotInitialized(
             "事件分发功能将在 Task 05 中实现".to_string(),
         ))
     }

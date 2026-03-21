@@ -21,7 +21,7 @@
 //! }
 //! ```
 
-use crate::utils::error::{OpenClawError, Result};
+use crate::utils::error::{BotError, Result};
 use std::time::Duration;
 use tokio::time::sleep;
 
@@ -140,15 +140,14 @@ impl RetryConfig {
         };
 
         // 添加随机抖动
-        let random = if self.random_factor > 0.0 {
+        let jitter = if self.random_factor > 0.0 {
             let random_range = delay * self.random_factor;
-            let jitter = random_range * rand_f64();
-            delay + jitter
+            random_range * rand_f64()
         } else {
             0.0
         };
 
-        let final_delay = delay + random;
+        let final_delay = delay + jitter;
 
         // 限制最大延迟
         let capped_delay = final_delay.min(self.max_delay_ms as f64);
@@ -198,7 +197,7 @@ where
     Fut: std::future::Future<Output = Result<O>>,
 {
     let mut attempt = 0;
-    let mut last_error: Option<OpenClawError> = None;
+    let mut last_error: Option<BotError> = None;
 
     loop {
         match operation().await {
@@ -252,13 +251,13 @@ where
     use tokio::time::Duration;
 
     let mut attempt = 0;
-    let mut last_error: Option<OpenClawError> = None;
+    let mut last_error: Option<BotError> = None;
     let start_time = std::time::Instant::now();
 
     loop {
         // 检查总超时
         if start_time.elapsed().as_millis() as u64 >= timeout_ms {
-            return Err(OpenClawError::Timeout(format!(
+            return Err(BotError::Timeout(format!(
                 "Operation timed out after {}ms (retries: {})",
                 timeout_ms, attempt
             )));
@@ -288,7 +287,7 @@ where
                 }
             },
             Err(_) => {
-                return Err(OpenClawError::Timeout(format!(
+                return Err(BotError::Timeout(format!(
                     "Operation timed out after {}ms (retries: {})",
                     timeout_ms, attempt
                 )));
@@ -340,7 +339,7 @@ where
     Fut: std::future::Future<Output = Result<O>>,
 {
     let mut attempt = 0;
-    let mut last_error: Option<OpenClawError> = None;
+    let mut last_error: Option<BotError> = None;
 
     loop {
         match operation().await {
@@ -400,7 +399,7 @@ where
 {
     let start = std::time::Instant::now();
     let mut attempt = 0;
-    let mut last_error: Option<OpenClawError> = None;
+    let mut last_error: Option<BotError> = None;
 
     loop {
         match operation().await {
@@ -445,7 +444,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::utils::error::OpenClawError;
+    use crate::utils::error::BotError;
 
     #[test]
     fn test_retry_config_default() {
@@ -552,7 +551,7 @@ mod tests {
             async move {
                 let count = cc.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
                 if count < 3 {
-                    Err(OpenClawError::Other("temporary error".to_string()))
+                    Err(BotError::Other("temporary error".to_string()))
                 } else {
                     Ok("success".to_string())
                 }
@@ -582,7 +581,7 @@ mod tests {
             let cc = cc.clone();
             async move {
                 cc.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                Err(OpenClawError::Other("always fails".to_string()))
+                Err(BotError::Other("always fails".to_string()))
             }
         })
         .await;
@@ -610,7 +609,7 @@ mod tests {
             async move {
                 let count = cc.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
                 if count < 2 {
-                    Err(OpenClawError::Other("temporary error".to_string()))
+                    Err(BotError::Other("temporary error".to_string()))
                 } else {
                     Ok("success".to_string())
                 }
@@ -635,7 +634,7 @@ mod tests {
             async move {
                 let count = cc.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
                 if count < 2 {
-                    Err(OpenClawError::Other("temporary error".to_string()))
+                    Err(BotError::Other("temporary error".to_string()))
                 } else {
                     Ok("success".to_string())
                 }

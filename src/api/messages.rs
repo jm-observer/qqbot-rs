@@ -34,7 +34,7 @@
 //! 此模块提供接口定义和基本框架。
 
 use crate::events::types::{MarkdownParam, MarkdownPayload, MessageResponse};
-use crate::utils::error::{OpenClawError, Result};
+use crate::utils::error::{BotError, Result};
 use crate::utils::retry::{retry_with_backoff, RetryConfig};
 use log::info;
 
@@ -354,7 +354,7 @@ where
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
         .build()
-        .map_err(|e| OpenClawError::Http(e))?;
+        .map_err(|e| BotError::Http(e))?;
 
     let response = client
         .request(
@@ -364,7 +364,7 @@ where
                 "PUT" => reqwest::Method::PUT,
                 "DELETE" => reqwest::Method::DELETE,
                 _ => {
-                    return Err(OpenClawError::Other(format!(
+                    return Err(BotError::Other(format!(
                         "Unsupported method: {}",
                         method
                     )))
@@ -374,23 +374,23 @@ where
         )
         .header("Authorization", format!("QQBot {}", access_token))
         .header("Content-Type", "application/json")
-        .header("User-Agent", "QQBotPlugin/0.1.0 (Rust)")
+        .header("User-Agent", crate::api::auth::get_user_agent())
         .json(&body)
         .send()
         .await
-        .map_err(|e| OpenClawError::Http(e))?;
+        .map_err(|e| BotError::Http(e))?;
 
     if !response.status().is_success() {
         let status = response.status();
         let error_body = response.text().await.unwrap_or_default();
-        return Err(OpenClawError::Other(format!(
+        return Err(BotError::Other(format!(
             "HTTP {}: {}",
             status,
             error_body
         )));
     }
 
-    let result: T = response.json().await.map_err(|e| OpenClawError::Http(e))?;
+    let result: T = response.json().await.map_err(|e| BotError::Http(e))?;
     Ok(result)
 }
 

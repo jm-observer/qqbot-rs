@@ -27,5 +27,4 @@ pub mod events;
 pub mod gateway;
 pub mod utils;
 
-pub use utils::error::{OpenClawError, Result};
-pub use utils::logger::init_logger;
+pub use utils::error::{BotError, Result};

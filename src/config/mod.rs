@@ -20,8 +20,8 @@ pub use types::BotConfig;
 ///
 /// # 注意
 /// 完整功能将在后续任务中实现
-pub fn load_config() -> Result<BotConfig, crate::utils::error::OpenClawError> {
-    Err(crate::utils::error::OpenClawError::NotInitialized(
+pub fn load_config() -> Result<BotConfig, crate::utils::error::BotError> {
+    Err(crate::utils::error::BotError::NotInitialized(
         "配置加载功能尚未实现".to_string(),
     ))
 }
@@ -33,8 +33,8 @@ pub fn load_config() -> Result<BotConfig, crate::utils::error::OpenClawError> {
 ///
 /// # 注意
 /// 完整功能将在后续任务中实现
-pub fn validate_config(_config: &BotConfig) -> Result<(), crate::utils::error::OpenClawError> {
-    Err(crate::utils::error::OpenClawError::NotInitialized(
+pub fn validate_config(_config: &BotConfig) -> Result<(), crate::utils::error::BotError> {
+    Err(crate::utils::error::BotError::NotInitialized(
         "配置验证功能尚未实现".to_string(),
     ))
 }

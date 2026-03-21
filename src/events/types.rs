@@ -21,7 +21,7 @@
 //! assert_eq!(payload.op, OpCode::Dispatch);
 //! ```
 
-use crate::utils::error::OpenClawError;
+use crate::utils::error::BotError;
 use crate::utils::RefIndices;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -33,40 +33,77 @@ use std::fmt;
 /// WebSocket 操作码
 ///
 /// 定义所有 WebSocket 消息的操作类型。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(untagged)]
+///
+/// QQ 服务器使用整数表示 opcode（如 `{"op": 10, ...}`），
+/// 因此使用自定义序列化/反序列化来处理整数值。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpCode {
     /// 服务器推送事件 (数值: 0)
-    #[serde(rename = "0")]
-    Dispatch = 0,
+    Dispatch,
 
     /// 客户端心跳 (数值: 1)
-    #[serde(rename = "1")]
-    Heartbeat = 1,
+    Heartbeat,
 
     /// 建立新会话 (数值: 2)
-    #[serde(rename = "2")]
-    Identify = 2,
+    Identify,
 
     /// 恢复会话 (数值: 6)
-    #[serde(rename = "6")]
-    Resume = 6,
+    Resume,
 
     /// 服务器要求重连 (数值: 7)
-    #[serde(rename = "7")]
-    Reconnect = 7,
+    Reconnect,
 
     /// 会话无效 (数值: 9)
-    #[serde(rename = "9")]
-    InvalidSession = 9,
+    InvalidSession,
 
     /// 连接欢迎消息 (数值: 10)
-    #[serde(rename = "10")]
-    Hello = 10,
+    Hello,
 
     /// 心跳确认 (数值: 11)
-    #[serde(rename = "11")]
-    HeartbeatAck = 11,
+    HeartbeatAck,
+
+    /// 未知操作码
+    Unknown(u64),
+}
+
+impl Serialize for OpCode {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let value: u64 = match self {
+            OpCode::Dispatch => 0,
+            OpCode::Heartbeat => 1,
+            OpCode::Identify => 2,
+            OpCode::Resume => 6,
+            OpCode::Reconnect => 7,
+            OpCode::InvalidSession => 9,
+            OpCode::Hello => 10,
+            OpCode::HeartbeatAck => 11,
+            OpCode::Unknown(v) => *v,
+        };
+        serializer.serialize_u64(value)
+    }
+}
+
+impl<'de> Deserialize<'de> for OpCode {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = u64::deserialize(deserializer)?;
+        Ok(match value {
+            0 => OpCode::Dispatch,
+            1 => OpCode::Heartbeat,
+            2 => OpCode::Identify,
+            6 => OpCode::Resume,
+            7 => OpCode::Reconnect,
+            9 => OpCode::InvalidSession,
+            10 => OpCode::Hello,
+            11 => OpCode::HeartbeatAck,
+            v => OpCode::Unknown(v),
+        })
+    }
 }
 
 impl fmt::Display for OpCode {
@@ -80,6 +117,7 @@ impl fmt::Display for OpCode {
             OpCode::InvalidSession => write!(f, "Invalid Session (9)"),
             OpCode::Hello => write!(f, "Hello (10)"),
             OpCode::HeartbeatAck => write!(f, "Heartbeat ACK (11)"),
+            OpCode::Unknown(v) => write!(f, "Unknown ({})", v),
         }
     }
 }
@@ -93,6 +131,7 @@ pub struct WSPayload {
     pub op: OpCode,
 
     /// 事件数据（类型取决于 op）
+    #[serde(default)]
     pub d: serde_json::Value,
 
     /// 消息序列号（仅在 Dispatch 事件中存在）
@@ -161,6 +200,7 @@ pub struct ReadyData {
 }
 
 /// 用户信息
+/// {"id":"139618562","username":"笔记本","bot":true,"status":1}
 #[derive(Debug, Clone, Deserialize)]
 pub struct UserInfo {
     /// 用户 ID
@@ -169,8 +209,8 @@ pub struct UserInfo {
     /// 用户名
     pub username: String,
 
-    /// 用户区分符（ discriminator）
-    pub discriminator: String,
+    /// 用户区分符（ discriminator）?
+    pub discriminator: Option<String>,
 
     /// 头像 URL
     #[serde(default)]
@@ -178,6 +218,7 @@ pub struct UserInfo {
 
     /// 是否为机器人
     pub bot: bool,
+    pub status: usize,
 }
 
 /// 频道/服务器信息
@@ -199,7 +240,7 @@ pub struct GuildInfo {
 /// 所有可能接收到的事件类型。
 /// 使用 serde 的 tag 模式进行反序列化。
 #[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "t")]
+#[serde(tag = "t", content = "d")]
 pub enum BotEvent {
     /// 私聊消息创建
     #[serde(rename = "C2C_MESSAGE_CREATE")]
@@ -558,24 +599,35 @@ pub struct MarkdownParam {
 // ============================================================================
 
 /// 意图位常量
+///
+/// 与 QQ Bot API 规范一致，参考 TypeScript 版实现。
+/// 参见: https://bot.q.qq.com/wiki/develop/api-v2/dev-prepare/interface-framework/event-emit.html
 pub mod intents {
-    /// 完整权限位（所有消息类型）
-    pub const FULL_INTENTS: u32 = 0b1111;
+    // ---- 基础权限（默认有）----
+
+    /// 频道相关事件
+    pub const GUILDS: u32 = 1 << 0;
+
+    /// 频道成员事件
+    pub const GUILD_MEMBERS: u32 = 1 << 1;
+
+    /// 频道公开消息事件（公域）
+    pub const PUBLIC_GUILD_MESSAGES: u32 = 1 << 30;
+
+    // ---- 需要申请的权限 ----
+
+    /// 频道私信事件
+    pub const DIRECT_MESSAGE: u32 = 1 << 12;
+
+    /// 群聊和 C2C 私聊事件（需申请）
+    pub const GROUP_AND_C2C: u32 = 1 << 25;
+
+    /// 完整权限位（群聊 + 私信 + 频道）
+    /// 等价于 PUBLIC_GUILD_MESSAGES | DIRECT_MESSAGE | GROUP_AND_C2C
+    pub const FULL_INTENTS: u32 = PUBLIC_GUILD_MESSAGES | DIRECT_MESSAGE | GROUP_AND_C2C;
 
     /// 完整权限描述
-    pub const FULL_INTENTS_DESC: &str = "c2c_message,at_message,group_message,direct_message";
-
-    /// C2C 消息意图
-    pub const C2C_MESSAGE: u32 = 0b0001;
-
-    /// 频道 @ 消息意图
-    pub const AT_MESSAGE: u32 = 0b0010;
-
-    /// 群组消息意图
-    pub const GROUP_MESSAGE: u32 = 0b0100;
-
-    /// 频道私信意图
-    pub const DIRECT_MESSAGE: u32 = 0b1000;
+    pub const FULL_INTENTS_DESC: &str = "群聊+私信+频道";
 }
 
 // ============================================================================
@@ -584,7 +636,7 @@ pub mod intents {
 
 /// 时间戳处理辅助函数
 pub mod timestamp {
-    use super::OpenClawError;
+    use super::BotError;
 
     /// 获取当前时间戳（毫秒）
     pub fn now_millis() -> i64 {
@@ -599,7 +651,7 @@ pub mod timestamp {
     }
 
     /// 解析 ISO 8601 字符串为毫秒时间戳
-    pub fn parse_iso8601(s: &str) -> Result<i64, OpenClawError> {
+    pub fn parse_iso8601(s: &str) -> Result<i64, BotError> {
         use chrono::{DateTime, Utc};
 
         // 尝试解析为 DateTime
@@ -607,7 +659,7 @@ pub mod timestamp {
             .or_else(|_| DateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.fZ"))
             .or_else(|_| DateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%SZ"))
             .map_err(|e| {
-                OpenClawError::Time(format!("Failed to parse timestamp '{}': {}", s, e))
+                BotError::Time(format!("Failed to parse timestamp '{}': {}", s, e))
             })?;
 
         Ok(dt.with_timezone(&Utc).timestamp_millis())
@@ -815,7 +867,8 @@ mod tests {
                 "id": "group-msg-456",
                 "content": "@bot 你好",
                 "author": {"member_openid": "member789"},
-                "timestamp": "2025-01-01T12:30:00.000Z"
+                "timestamp": "2025-01-01T12:30:00.000Z",
+                "group_openid": "group-open-id-123"
             }
         }"#;
 
@@ -949,21 +1002,23 @@ mod tests {
 
     #[test]
     fn test_intents_constants() {
-        assert_eq!(intents::FULL_INTENTS, 0b1111);
-        assert_eq!(intents::C2C_MESSAGE, 0b0001);
-        assert_eq!(intents::AT_MESSAGE, 0b0010);
-        assert_eq!(intents::GROUP_MESSAGE, 0b0100);
-        assert_eq!(intents::DIRECT_MESSAGE, 0b1000);
+        // 验证各权限位与 QQ Bot API 规范一致
+        assert_eq!(intents::GUILDS, 1 << 0);
+        assert_eq!(intents::GUILD_MEMBERS, 1 << 1);
+        assert_eq!(intents::PUBLIC_GUILD_MESSAGES, 1 << 30);
+        assert_eq!(intents::DIRECT_MESSAGE, 1 << 12);
+        assert_eq!(intents::GROUP_AND_C2C, 1 << 25);
 
-        // 测试组合
-        assert_eq!(intents::C2C_MESSAGE | intents::AT_MESSAGE, 0b0011);
+        // 完整权限 = 频道公开消息 | 频道私信 | 群聊和C2C
         assert_eq!(
             intents::FULL_INTENTS,
-            intents::C2C_MESSAGE
-                | intents::AT_MESSAGE
-                | intents::GROUP_MESSAGE
+            intents::PUBLIC_GUILD_MESSAGES
                 | intents::DIRECT_MESSAGE
+                | intents::GROUP_AND_C2C
         );
+
+        // 验证与 TypeScript 版一致: (1<<30) | (1<<12) | (1<<25) = 1107300352
+        assert_eq!(intents::FULL_INTENTS, 1_107_300_352);
     }
 
     #[test]
