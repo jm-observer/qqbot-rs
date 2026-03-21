@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 事件分发模块
+//! QQBot 事件分发模块
 //!
 //! 此模块负责将 WebSocket 接收到的事件路由到相应处理器。
 //! 完整实现将在 Task 05 中完成。
@@ -70,7 +70,7 @@ impl EventRouter {
     ///
     /// # 示例
     /// ```rust
-    /// use openclaw_qqbot::events::dispatcher::{EventRouter, EventType};
+    /// use qqbot_rs::events::dispatcher::{EventRouter, EventType};
     ///
     /// let event_type = EventRouter::route("C2C_MESSAGE_CREATE");
     /// assert_eq!(event_type, EventType::C2C);

@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 认证模块
+//! QQBot 认证模块
 //!
 //! 负责 Token 的获取、缓存、刷新和背景刷新机制。
 //!
@@ -12,8 +12,8 @@
 //! # 示例
 //!
 //! ```rust,no_run
-//! use openclaw_qqbot::api::auth::{get_access_token, get_token_status, TokenStatusType};
-//! use openclaw_qqbot::utils::error::Result;
+//! use qqbot_rs::api::auth::{get_access_token, get_token_status, TokenStatusType};
+//! use qqbot_rs::utils::error::Result;
 //!
 //! #[tokio::main]
 //! async fn example() -> Result<()> {
@@ -109,8 +109,8 @@ use once_cell::sync::Lazy;
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::api::auth::get_access_token;
-/// use openclaw_qqbot::utils::error::Result;
+/// use qqbot_rs::api::auth::get_access_token;
+/// use qqbot_rs::utils::error::Result;
 ///
 /// #[tokio::main]
 /// async fn example() -> Result<()> {
@@ -307,7 +307,7 @@ fn rustc_version() -> String {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::api::auth::clear_token_cache;
+/// use qqbot_rs::api::auth::clear_token_cache;
 ///
 /// // 清空所有缓存
 /// clear_token_cache(None);
@@ -335,7 +335,7 @@ pub async fn clear_token_cache(app_id: Option<&str>) {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::api::auth::{get_token_status, TokenStatusType};
+/// use qqbot_rs::api::auth::{get_token_status, TokenStatusType};
 ///
 /// let status = get_token_status("app_id");
 /// match status.status {

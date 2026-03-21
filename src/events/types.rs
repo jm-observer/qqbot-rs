@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 事件类型定义模块
+//! QQBot 事件类型定义模块
 //!
 //! 包含所有 WebSocket 协议消息、事件类型、API 请求/响应类型的定义。
 //! 这是整个项目的核心类型系统基础。
@@ -13,7 +13,7 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::events::types::{WSPayload, OpCode, BotEvent};
+//! use qqbot_rs::events::types::{WSPayload, OpCode, BotEvent};
 //!
 //! // 解析 WebSocket 消息
 //! let json = r#"{"op": 0, "s": 123, "t": "C2C_MESSAGE_CREATE", "d": {}}"#;

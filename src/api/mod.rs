@@ -1,4 +1,4 @@
-//! OpenClaw QQBot REST API 客户端模块
+//! QQBot REST API 客户端模块
 //!
 //! 负责消息发送、媒体上传、Token 管理等 HTTP 接口调用。
 //!
@@ -11,8 +11,8 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::api::auth::get_access_token;
-//! use openclaw_qqbot::utils::error::Result;
+//! use qqbot_rs::api::auth::get_access_token;
+//! use qqbot_rs::utils::error::Result;
 //!
 //! #[tokio::main]
 //! async fn example() -> Result<()> {

@@ -1,4 +1,4 @@
-//! OpenClaw QQBot Rust 实现
+//! QQBot Rust 实现
 //!
 //! 基于 Rust 重写 QQBot 插件，提升性能、可靠性和类型安全性。
 //!
@@ -23,7 +23,7 @@
 //!         ..Default::default()
 //!     };
 //!     let gateway = GatewayConnection::new(config);
-//!     log::info!("OpenClaw QQBot 启动");
+//!     log::info!("QQBot 启动");
 //! }
 //! ```
 

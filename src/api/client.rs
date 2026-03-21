@@ -1,4 +1,4 @@
-//! OpenClaw QQBot HTTP 客户端模块
+//! QQBot HTTP 客户端模块
 //!
 //! 提供 HTTP 客户端的通用封装和配置。
 //!

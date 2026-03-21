@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 消息发送模块
+//! QQBot 消息发送模块
 //!
 //! 负责发送各种类型的消息到 QQ 服务器。
 //!
@@ -12,8 +12,8 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::api::messages::send_c2c_message;
-//! use openclaw_qqbot::utils::error::Result;
+//! use qqbot_rs::api::messages::send_c2c_message;
+//! use qqbot_rs::utils::error::Result;
 //!
 //! #[tokio::main]
 //! async fn example() -> Result<()> {
@@ -75,8 +75,8 @@ fn generate_msg_seq() -> u32 {
 ///
 /// # 示例
 /// ```rust
-/// use openclaw_qqbot::api::messages::send_c2c_message;
-/// use openclaw_qqbot::utils::error::Result;
+/// use qqbot_rs::api::messages::send_c2c_message;
+/// use qqbot_rs::utils::error::Result;
 ///
 /// #[tokio::main]
 /// async fn example() -> Result<()> {

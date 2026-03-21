@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 错误处理模块
+//! QQBot 错误处理模块
 //!
 //! 提供统一的错误类型定义和转换，使用 `thiserror` 进行错误定义，
 //! `anyhow` 进行灵活错误处理。
@@ -6,7 +6,7 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::utils::error::{BotError, Result};
+//! use qqbot_rs::utils::error::{BotError, Result};
 //!
 //! fn example() -> Result<()> {
 //!     // 可能失败的操作
@@ -19,7 +19,7 @@ use thiserror::Error;
 
 /// 核心错误类型
 ///
-/// 定义了 OpenClaw QQBot 可能遇到的所有错误类型。
+/// 定义了 QQBot 可能遇到的所有错误类型。
 /// 所有内部错误都会转换为这个类型对外暴露。
 #[derive(Error, Debug)]
 pub enum BotError {

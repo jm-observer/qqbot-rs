@@ -1,4 +1,4 @@
-//! OpenClaw QQBot 事件处理模块
+//! QQBot 事件处理模块
 //!
 //! 包含所有事件类型定义和辅助工具。
 //!
@@ -10,7 +10,7 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::events::types::{OpCode, WSPayload};
+//! use qqbot_rs::events::types::{OpCode, WSPayload};
 //!
 //! let json = r#"{"op": 10, "d": {"heartbeat_interval": 45000}}"#;
 //! let payload: WSPayload = serde_json::from_str(json).unwrap();
