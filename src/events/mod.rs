@@ -10,14 +10,11 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::events::types::{BotEvent, OpCode, WSPayload};
+//! use openclaw_qqbot::events::types::{OpCode, WSPayload};
 //!
-//! // 处理 WebSocket 事件
-//! let payload: WSPayload = serde_json::from_str(json_string).unwrap();
-//! if payload.op == OpCode::Dispatch {
-//!     let event: BotEvent = serde_json::from_value(payload.d).unwrap();
-//!     // 处理事件...
-//! }
+//! let json = r#"{"op": 10, "d": {"heartbeat_interval": 45000}}"#;
+//! let payload: WSPayload = serde_json::from_str(json).unwrap();
+//! assert_eq!(payload.op, OpCode::Hello);
 //! ```
 
 pub mod dispatcher;

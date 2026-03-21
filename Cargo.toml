@@ -2,7 +2,7 @@
 name = "qqbot-rs"
 version = "0.1.0"
 edition = "2021"
-description = "QQ Bot plugin for OpenClaw, written in Rust"
+description = "QQ Bot, written in Rust"
 license = "MIT"
 authors = ["OpenClaw Team"]
 repository = "https://github.com/jm-observer/qqbot-rs"

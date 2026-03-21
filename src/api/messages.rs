@@ -33,7 +33,7 @@
 //! 完整功能将在 Task 04 中实现。
 //! 此模块提供接口定义和基本框架。
 
-use crate::events::types::{MarkdownParam, MarkdownPayload, MessageResponse};
+use crate::events::types::MessageResponse;
 use crate::utils::error::{BotError, Result};
 use crate::utils::retry::{retry_with_backoff, RetryConfig};
 use log::info;
@@ -53,7 +53,7 @@ fn generate_msg_seq() -> u32 {
 
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap_or_else(|_| SystemTime::now().duration_since(SystemTime::now()).unwrap());
+        .unwrap_or_else(|_| std::time::Duration::from_secs(0));
 
     let time_part = (now.as_nanos() % 100000000) as u32;
     let random_part = (now.subsec_nanos() % 65536) as u32;
@@ -323,7 +323,7 @@ pub async fn send_proactive_group_message(
 }
 
 /// 获取 Markdown 载荷（如果启用）
-fn get_markdown_payload(content: &str, _ref_idx: Option<&str>) -> Option<serde_json::Value> {
+fn get_markdown_payload(_content: &str, _ref_idx: Option<&str>) -> Option<serde_json::Value> {
     // 注意：完整 Markdown 支持将在 Task 04 中实现
     // 当前版本仅作为占位，实际应返回 None 或解析 Markdown
     None
@@ -351,10 +351,7 @@ where
     let base_url = "https://api.sgroup.qq.com";
     let url = format!("{}{}", base_url, path);
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|e| BotError::Http(e))?;
+    let client = crate::api::client::get_client();
 
     let response = client
         .request(

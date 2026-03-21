@@ -12,11 +12,17 @@
 //!
 //! # 示例
 //!
-//! ```rust
-//! use openclaw_qqbot::utils::init_logger;
+//! ```rust,no_run
+//! use openclaw_qqbot::gateway::{GatewayConnection, GatewayConfig};
 //!
-//! fn main() {
-//!     init_logger("openclaw_qqbot=debug");
+//! #[tokio::main]
+//! async fn main() {
+//!     let config = GatewayConfig {
+//!         app_id: "your_app_id".to_string(),
+//!         client_secret: "your_secret".to_string(),
+//!         ..Default::default()
+//!     };
+//!     let gateway = GatewayConnection::new(config);
 //!     log::info!("OpenClaw QQBot 启动");
 //! }
 //! ```

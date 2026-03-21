@@ -84,8 +84,10 @@ impl RefIndices {
         self.msg_idx.is_some()
     }
 
-    /// 转换为键值对字符串
-    pub fn to_string(&self) -> String {
+}
+
+impl std::fmt::Display for RefIndices {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut parts = Vec::new();
 
         if let Some(ref_idx) = &self.ref_msg_idx {
@@ -96,7 +98,7 @@ impl RefIndices {
             parts.push(format!("msg_idx={}", msg_idx));
         }
 
-        parts.join(" ")
+        write!(f, "{}", parts.join(" "))
     }
 }
 
@@ -325,7 +327,7 @@ pub fn generate_msg_idx() -> String {
 
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap_or_else(|_| SystemTime::now().duration_since(SystemTime::now()).unwrap());
+        .unwrap_or_else(|_| std::time::Duration::from_secs(0));
 
     let timestamp = now.as_nanos();
     let random: u32 = rand_u32();

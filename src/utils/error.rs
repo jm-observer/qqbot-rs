@@ -6,7 +6,7 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::utils::error::{OpenClawError, Result};
+//! use openclaw_qqbot::utils::error::{BotError, Result};
 //!
 //! fn example() -> Result<()> {
 //!     // 可能失败的操作

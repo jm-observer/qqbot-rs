@@ -13,11 +13,10 @@
 //! # 示例
 //!
 //! ```rust
-//! use openclaw_qqbot::utils::{init_logger, error::{OpenClawError, Result}};
+//! use openclaw_qqbot::utils::error::{BotError, Result};
 //!
-//! fn main() -> Result<()> {
-//!     init_logger("openclaw=debug");
-//!     tracing::info!("应用启动完成");
+//! fn example() -> Result<()> {
+//!     log::info!("应用启动完成");
 //!     Ok(())
 //! }
 //! ```

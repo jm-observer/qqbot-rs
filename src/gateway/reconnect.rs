@@ -54,10 +54,10 @@ pub fn get_reconnect_delay(attempt: u32) -> u64 {
 ///
 /// # 返回值
 /// 如果连接在 QUICK_DISCONNECT_THRESHOLD 内断开，返回 true
-pub fn is_quick_disconnect(last_connect_time: u64) -> bool {
+pub fn is_quick_disconnect(last_connect_time: i64) -> bool {
     use crate::utils::time::now_millis;
-    let now = now_millis() as u64;
-    now - last_connect_time < QUICK_DISCONNECT_THRESHOLD
+    let now = now_millis();
+    (now - last_connect_time) < QUICK_DISCONNECT_THRESHOLD as i64
 }
 
 /// 错误码对应的处理策略
@@ -146,7 +146,7 @@ impl ReconnectState {
     }
 
     /// 记录断开
-    pub fn record_disconnect(&mut self, last_connect_time: u64) {
+    pub fn record_disconnect(&mut self, last_connect_time: i64) {
         if is_quick_disconnect(last_connect_time) {
             self.quick_disconnect_count += 1;
         } else {
@@ -181,7 +181,7 @@ impl ReconnectController {
     ///
     /// # 返回值
     /// 重连策略
-    pub fn handle_disconnect(&mut self, code: u16, last_connect_time: u64) -> ReconnectStrategy {
+    pub fn handle_disconnect(&mut self, code: u16, last_connect_time: i64) -> ReconnectStrategy {
         self.state.record_disconnect(last_connect_time);
         let strategy = handle_disconnect_code(code);
 

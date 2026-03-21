@@ -11,8 +11,8 @@
 //!
 //! # 示例
 //!
-//! ```rust
-//! use openclaw_qqbot::api::auth::get_access_token;
+//! ```rust,no_run
+//! use openclaw_qqbot::api::auth::{get_access_token, get_token_status, TokenStatusType};
 //! use openclaw_qqbot::utils::error::Result;
 //!
 //! #[tokio::main]
@@ -21,8 +21,11 @@
 //!     let token = get_access_token("your_app_id", "your_client_secret").await?;
 //!
 //!     // 检查 Token 状态
-//!     let status = get_token_status("your_app_id");
-//!     println!("Token valid: {}", status.is_valid);
+//!     let status = get_token_status("your_app_id").await;
+//!     match status.status {
+//!         TokenStatusType::Valid => println!("Token is valid"),
+//!         _ => println!("Token not valid"),
+//!     }
 //!
 //!     Ok(())
 //! }
@@ -49,9 +52,6 @@ struct TokenCacheEntry {
 
     /// 过期时间（UTC）
     expires_at: DateTime<Utc>,
-
-    /// 应用 ID
-    app_id: String,
 }
 
 /// Token 状态
@@ -85,7 +85,7 @@ static TOKEN_CACHE: Lazy<Arc<RwLock<HashMap<String, TokenCacheEntry>>>> =
     Lazy::new(|| Arc::new(RwLock::new(HashMap::new())));
 
 /// 正在进行的 Token 获取请求（用于 singleflight 模式）
-static TOKEN_FETCH_PROMISES: Lazy<Arc<Mutex<HashMap<String, Arc<Mutex<bool>>>>>> =
+static TOKEN_FETCH_PROMISES: Lazy<Arc<Mutex<HashMap<String, Arc<tokio::sync::Notify>>>>> =
     Lazy::new(|| Arc::new(Mutex::new(HashMap::new())));
 
 /// 后台刷新控制器
@@ -140,29 +140,42 @@ pub async fn get_access_token(app_id: &str, client_secret: &str) -> Result<Strin
 
     // Singleflight: 检查是否有进行中的请求
     {
-        let mut promises = TOKEN_FETCH_PROMISES.lock().await;
-        if let Some(_existing) = promises.get(app_id) {
+        let promises = TOKEN_FETCH_PROMISES.lock().await;
+        if let Some(notify) = promises.get(app_id) {
             debug!("[qqbot-api:{}] Token fetch in progress, waiting...", app_id);
+            let notify = notify.clone();
             drop(promises);
             // 等待现有请求完成
-            tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
+            notify.notified().await;
+            // 请求完成后，从缓存中获取结果
+            let cache = TOKEN_CACHE.read().await;
+            if let Some(entry) = cache.get(app_id) {
+                return Ok(entry.token.clone());
+            }
+            // 如果缓存中没有（原请求可能失败），重新获取
         } else {
-            // 创建新的请求标记
-            let controller = Arc::new(Mutex::new(false));
-            promises.insert(app_id.to_string(), controller);
+            drop(promises);
         }
     }
 
-    // 获取新 Token
-    let token = do_fetch_token(app_id, client_secret).await?;
+    // 创建新的请求标记
+    let notify = Arc::new(tokio::sync::Notify::new());
+    {
+        let mut promises = TOKEN_FETCH_PROMISES.lock().await;
+        promises.insert(app_id.to_string(), notify.clone());
+    }
 
-    // 清除请求标记
+    // 获取新 Token
+    let result = do_fetch_token(app_id, client_secret).await;
+
+    // 清除请求标记并通知等待者
     {
         let mut promises = TOKEN_FETCH_PROMISES.lock().await;
         promises.remove(app_id);
     }
+    notify.notify_waiters();
 
-    Ok(token)
+    result
 }
 
 /// 实际执行 Token 获取
@@ -174,10 +187,7 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
         "clientSecret": client_secret
     });
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|e| BotError::Http(e))?;
+    let client = crate::api::client::get_client();
 
     let response = client
         .post(TOKEN_URL)
@@ -206,12 +216,11 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
     );
 
     let text = response.text().await.map_err(|e| BotError::Http(e))?;
-    info!("{text}");
+    debug!("[qqbot-api:{}] Token response received ({}B)", app_id, text.len());
 
-    // let response_data: TokenResponse = response.json().await.map_err(|e| BotError::Http(e))?;
     let response_data: TokenResponse = serde_json::from_str(&text).map_err(|e| BotError::Json(e))?;
 
-        if response_data.access_token.is_empty() {
+    if response_data.access_token.is_empty() {
         return Err(BotError::Authentication(format!(
             "Failed to get access_token: {}",
             response_data.access_token
@@ -223,7 +232,6 @@ async fn do_fetch_token(app_id: &str, client_secret: &str) -> Result<String> {
     let entry = TokenCacheEntry {
         token: response_data.access_token.clone(),
         expires_at,
-        app_id: app_id.to_string(),
     };
 
     TOKEN_CACHE.write().await.insert(app_id.to_string(), entry);
@@ -448,10 +456,7 @@ pub async fn get_gateway_url(access_token: &str) -> Result<String> {
 
     info!("[qqbot-api] >>> GET {}", url);
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(BotError::Http)?;
+    let client = crate::api::client::get_client();
 
     let response = client
         .get(&url)

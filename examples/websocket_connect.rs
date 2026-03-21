@@ -6,7 +6,7 @@
 //!
 //! ```bash
 //! # 设置日志级别（可选）
-//! export RUST_LOG=qqbot_rs=debug
+//! export RUST_LOG=openclaw_qqbot=debug
 //!
 //! # 运行示例
 //! cargo run --example websocket_connect
@@ -19,9 +19,9 @@
 //! - 需要配置有效的 appId 和 clientSecret 才能连接真实服务器
 
 use log::{debug, info, warn};
-use qqbot_rs::events::types::BotEvent;
-use qqbot_rs::gateway::{GatewayConfig, GatewayConnection};
-use qqbot_rs::utils::error::Result;
+use openclaw_qqbot::events::types::BotEvent;
+use openclaw_qqbot::gateway::{GatewayConfig, GatewayConnection};
+use openclaw_qqbot::utils::error::Result;
 use std::time::Duration;
 use log::LevelFilter::Debug;
 
@@ -54,7 +54,7 @@ async fn main() -> Result<()> {
             .unwrap_or_else(|_| "wss://api.sgroup.qq.com".to_string()),
         app_id,
         client_secret,
-        intents: qqbot_rs::events::types::intents::FULL_INTENTS,
+        intents: openclaw_qqbot::events::types::intents::FULL_INTENTS,
         shard: [0, 1],
         reconnect_max_attempts: 10,
         heartbeat_timeout_ms: 60000,
@@ -92,7 +92,8 @@ async fn main() -> Result<()> {
             }
 
             if let Some(attachments) = event.attachments() {
-                info!("   附件数量：{}", attachments.len());
+                let count = attachments.len();
+                info!("   附件数量：{}", count);
             }
         })
     };
@@ -155,7 +156,7 @@ mod tests {
         assert_eq!(config.app_id, "test_app");
         assert_eq!(
             config.intents,
-            qqbot_rs::events::types::intents::FULL_INTENTS
+            openclaw_qqbot::events::types::intents::FULL_INTENTS
         );
     }
 
@@ -166,7 +167,7 @@ mod tests {
 
         assert_eq!(
             gateway.get_state().await,
-            qqbot_rs::gateway::ConnectionState::Disconnected
+            openclaw_qqbot::gateway::ConnectionState::Disconnected
         );
         assert!(gateway.get_session_id().await.is_none());
         assert!(gateway.get_last_seq().await.is_none());

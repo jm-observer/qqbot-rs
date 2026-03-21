@@ -86,7 +86,7 @@ pub struct GatewayConnection {
     state: Arc<RwLock<ConnectionState>>,
     session_id: Arc<RwLock<Option<String>>>,
     last_seq: Arc<RwLock<Option<u64>>>,
-    last_connect_time: Arc<RwLock<u64>>,
+    last_connect_time: Arc<RwLock<i64>>,
 }
 
 impl GatewayConnection {
@@ -298,7 +298,7 @@ impl GatewayConnection {
         let (mut write, mut read) = ws_stream.split();
 
         *self.state.write().await = ConnectionState::Connected;
-        *self.last_connect_time.write().await = now_millis() as u64;
+        *self.last_connect_time.write().await = now_millis();
 
         // 心跳信号通道
         let (hb_tx, mut hb_rx) = tokio::sync::mpsc::channel::<()>(1);
@@ -425,7 +425,8 @@ impl GatewayConnection {
                                                             event_type,
                                                             payload.s
                                                         );
-                                                        event_handler(event).await;
+                                                        let fut = event_handler(event);
+                                                        tokio::spawn(fut);
                                                     }
                                                     Err(e) => {
                                                         log::warn!(

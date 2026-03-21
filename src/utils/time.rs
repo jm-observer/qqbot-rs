@@ -18,7 +18,7 @@
 //! ```
 
 use crate::utils::error::{BotError, Result};
-use chrono::{DateTime, LocalResult, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDateTime, Utc};
 
 /// 获取当前时间戳（毫秒）
 ///

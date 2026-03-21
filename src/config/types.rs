@@ -49,7 +49,7 @@ pub struct BotConfig {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AudioFormatPolicy {
     /// STT 直接支持的格式列表
-    #[serde(default)]
+    #[serde(rename = "sttDirectFormats", default)]
     pub stt_direct_formats: Vec<String>,
 
     /// 直接上传的格式列表
@@ -216,6 +216,8 @@ mod tests {
         assert!(config.markdown_support);
         assert_eq!(config.allow_from.len(), 2);
         assert!(config.is_valid());
+        assert_eq!(config.audio_format_policy.stt_direct_formats, vec!["wav"]);
+        assert_eq!(config.audio_format_policy.upload_direct_formats, vec!["silk", "wav"]);
     }
 
     #[test]

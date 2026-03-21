@@ -14,32 +14,8 @@
 //! 完整功能将在 Task 04 中实现。
 //! 此模块提供接口定义和基本框架。
 
+use crate::events::types::MediaType;
 use crate::utils::error::{BotError, Result};
-
-/// 媒体文件类型
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MediaType {
-    /// 图片
-    Image,
-    /// 语音
-    Voice,
-    /// 视频
-    Video,
-    /// 文件
-    File,
-}
-
-impl MediaType {
-    /// 获取媒体类型的字符串表示
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            MediaType::Image => "image",
-            MediaType::Voice => "voice",
-            MediaType::Video => "video",
-            MediaType::File => "file",
-        }
-    }
-}
 
 /// 媒体上传结果
 #[derive(Debug, Clone)]

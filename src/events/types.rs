@@ -561,15 +561,22 @@ impl Attachment {
 /// 包含消息的额外上下文信息，如引用索引。
 #[derive(Debug, Clone, Deserialize)]
 pub struct MessageScene {
-    /// 扩展字段（JSON 字符串）
+    /// 扩展字段（字符串数组，每项形如 "ref_msg_idx=..." 或 "msg_idx=..."）
     #[serde(default)]
-    pub ext: String,
+    pub ext: Vec<String>,
+
+    /// 来源
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 impl MessageScene {
     /// 解析引用索引
+    ///
+    /// 将 ext 数组中的各项拼接后解析为 RefIndices。
     pub fn parse_ref_indices(&self) -> RefIndices {
-        crate::utils::ref_index::parse_ref_indices(&self.ext)
+        let combined = self.ext.join(" ");
+        crate::utils::ref_index::parse_ref_indices(&combined)
     }
 }
 
@@ -761,17 +768,8 @@ pub struct TokenRequest {
     pub client_secret: String,
 }
 
-/// Token 响应
-#[derive(Debug, Clone, Deserialize)]
-pub struct TokenResponse {
-    /// 访问令牌
-    #[serde(rename = "access_token")]
-    pub access_token: String,
-
-    /// 过期时间（秒）
-    #[serde(rename = "expires_in")]
-    pub expires_in: i64,
-}
+// TokenResponse 定义在 api/auth.rs 中（包含自定义反序列化）
+// 使用 crate::api::auth::TokenResponse
 
 /// 消息发送响应
 #[derive(Debug, Clone, Deserialize)]

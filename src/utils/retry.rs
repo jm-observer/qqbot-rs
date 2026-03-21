@@ -197,7 +197,7 @@ where
     Fut: std::future::Future<Output = Result<O>>,
 {
     let mut attempt = 0;
-    let mut last_error: Option<BotError> = None;
+    let mut last_error: Option<BotError>;
 
     loop {
         match operation().await {
@@ -251,7 +251,7 @@ where
     use tokio::time::Duration;
 
     let mut attempt = 0;
-    let mut last_error: Option<BotError> = None;
+    let mut last_error: Option<BotError>;
     let start_time = std::time::Instant::now();
 
     loop {
@@ -339,7 +339,7 @@ where
     Fut: std::future::Future<Output = Result<O>>,
 {
     let mut attempt = 0;
-    let mut last_error: Option<BotError> = None;
+    let mut last_error: Option<BotError>;
 
     loop {
         match operation().await {
@@ -399,7 +399,7 @@ where
 {
     let start = std::time::Instant::now();
     let mut attempt = 0;
-    let mut last_error: Option<BotError> = None;
+    let mut last_error: Option<BotError>;
 
     loop {
         match operation().await {

@@ -9,12 +9,13 @@
 //! - **EventHandler**: 事件处理器 trait
 //! - **EventRouter**: 事件路由逻辑
 
+use crate::events::types::BotEvent;
 use crate::utils::error::Result;
 
 /// 事件类型枚举
 ///
 /// 代表不同类型的 Bot 事件。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventType {
     /// 私聊消息
     C2C,
@@ -32,17 +33,8 @@ pub enum EventType {
 ///
 /// 所有事件处理器都必须实现此 trait。
 pub trait EventHandler: Send + Sync {
-    /// 处理私聊消息
-    fn handle_c2c_message(&self, event: C2CMessageEvent) -> Result<()>;
-
-    /// 处理频道消息
-    fn handle_guild_message(&self, event: GuildMessageEvent) -> Result<()>;
-
-    /// 处理频道私信
-    fn handle_direct_message(&self, event: GuildMessageEvent) -> Result<()>;
-
-    /// 处理群组消息
-    fn handle_group_message(&self, event: GroupMessageEvent) -> Result<()>;
+    /// 处理事件
+    fn handle_event(&self, event: BotEvent) -> Result<()>;
 }
 
 /// 事件元数据
@@ -60,52 +52,6 @@ pub struct EventMetadata {
     pub message_id: String,
     /// 发送者 ID
     pub sender_id: String,
-}
-
-/// C2C 消息事件（占位）
-#[derive(Debug, Clone)]
-pub struct C2CMessageEvent {
-    pub id: String,
-    pub content: String,
-    pub author: C2CAuthor,
-    pub timestamp: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct C2CAuthor {
-    pub user_openid: String,
-}
-
-/// 频道消息事件（占位）
-#[derive(Debug, Clone)]
-pub struct GuildMessageEvent {
-    pub id: String,
-    pub content: String,
-    pub author: GuildAuthor,
-    pub timestamp: String,
-    pub channel_id: String,
-    pub guild_id: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct GuildAuthor {
-    pub id: String,
-    pub username: String,
-}
-
-/// 群组消息事件（占位）
-#[derive(Debug, Clone)]
-pub struct GroupMessageEvent {
-    pub id: String,
-    pub content: String,
-    pub author: GroupAuthor,
-    pub timestamp: String,
-    pub group_openid: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct GroupAuthor {
-    pub member_openid: String,
 }
 
 /// 事件路由器
@@ -140,12 +86,6 @@ impl EventRouter {
     }
 
     /// 从事件元数据提取 EventType
-    ///
-    /// # 参数
-    /// * `metadata` - 事件元数据
-    ///
-    /// # 返回值
-    /// 对应的 EventType
     pub fn route_from_metadata(metadata: &EventMetadata) -> EventType {
         Self::route(&metadata.event_type)
     }
@@ -163,52 +103,16 @@ pub struct EventDispatcher {
 
 impl EventDispatcher {
     /// 创建新的事件分发器
-    ///
-    /// # 参数
-    /// * `handler` - 事件处理器
-    ///
-    /// # 示例
-    /// ```rust
-    /// use openclaw_qqbot::events::dispatcher::{EventDispatcher, EventHandler};
-    /// use openclaw_qqbot::utils::error::Result;
-    ///
-    /// struct MyHandler;
-    ///
-    /// impl EventHandler for MyHandler {
-    ///     fn handle_c2c_message(&self, event: crate::events::dispatcher::C2CMessageEvent) -> Result<()> {
-    ///         Ok(())
-    ///     }
-    ///     fn handle_guild_message(&self, event: crate::events::dispatcher::GuildMessageEvent) -> Result<()> {
-    ///         Ok(())
-    ///     }
-    ///     fn handle_direct_message(&self, event: crate::events::dispatcher::GuildMessageEvent) -> Result<()> {
-    ///         Ok(())
-    ///     }
-    ///     fn handle_group_message(&self, event: crate::events::dispatcher::GroupMessageEvent) -> Result<()> {
-    ///         Ok(())
-    ///     }
-    /// }
-    ///
-    /// let dispatcher = EventDispatcher::new(Box::new(MyHandler));
-    /// ```
     pub fn new(handler: Box<dyn EventHandler>) -> Self {
         Self { handler }
     }
 
     /// 分发事件到对应处理器
     ///
-    /// # 参数
-    /// * `event` - 待分发的 Bot 事件
-    ///
-    /// # 返回值
-    /// 处理结果
-    ///
     /// # 注意
     /// 完整功能将在 Task 05 中实现
-    pub fn dispatch(&self, _event: crate::events::types::BotEvent) -> Result<()> {
-        Err(crate::utils::error::BotError::NotInitialized(
-            "事件分发功能将在 Task 05 中实现".to_string(),
-        ))
+    pub fn dispatch(&self, event: BotEvent) -> Result<()> {
+        self.handler.handle_event(event)
     }
 }
 
@@ -229,13 +133,6 @@ pub struct EventContext {
 
 impl EventContext {
     /// 创建新的事件上下文
-    ///
-    /// # 参数
-    /// * `event_type` - 事件类型
-    /// * `metadata` - 事件元数据
-    ///
-    /// # 返回值
-    /// 新的 EventContext
     pub fn new(event_type: EventType, metadata: EventMetadata) -> Self {
         Self {
             event_type,
@@ -246,9 +143,6 @@ impl EventContext {
     }
 
     /// 设置为引用消息
-    ///
-    /// # 参数
-    /// * `quote_message_id` - 被引用的消息 ID
     pub fn with_quote(mut self, quote_message_id: String) -> Self {
         self.is_quote = true;
         self.quote_message_id = Some(quote_message_id);
